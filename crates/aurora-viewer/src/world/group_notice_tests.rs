@@ -272,9 +272,16 @@ fn a_notice_shows_the_moment_it_was_sent_or_none() {
         m.timestamp = 0;
         w.apply(NetEvent::InstantMessage(m));
         let n = w.notifications.list.last().expect("notice listed");
-        assert_eq!(n.shown, format::UNKNOWN_TIME, "offline {offline}");
+        // no time: a live notice shows its arrival, an offline one none
         let entry = n.history_entry(super::notification_history::Outcome::Read);
-        assert_eq!(entry.shown_time(), format::UNKNOWN_TIME);
+        if offline {
+            assert_eq!(n.shown, format::UNKNOWN_TIME);
+            assert_eq!(entry.shown_time(), format::UNKNOWN_TIME);
+        } else {
+            let gap = n.shown.duration_since(n.time).unwrap_or_default();
+            assert!(gap < std::time::Duration::from_secs(1), "live: its arrival");
+            assert!(entry.shown_time() >= sent);
+        }
     }
 }
 

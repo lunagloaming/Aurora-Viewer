@@ -149,6 +149,19 @@ fn unix_of(time: SystemTime) -> i64 {
 /// (`UNIX_EPOCH`). A message the grid reports no time for gets it, never the
 /// moment it reached us (local branch).
 pub const UNKNOWN_TIME: SystemTime = UNIX_EPOCH;
+/// The moment a message was sent: the one the grid reports; with none, its
+/// arrival for a live message (the grid sends live notices with no time,
+/// seen 2026-12-19), `UNKNOWN_TIME` for one kept while we were offline.
+pub fn sent_time(timestamp: u32, offline: bool) -> SystemTime {
+    if timestamp != 0 {
+        reported(timestamp)
+    } else if offline {
+        UNKNOWN_TIME
+    } else {
+        SystemTime::now()
+    }
+}
+
 /// How an unknown moment is written, with and without its date.
 pub const UNKNOWN_STAMP: &str = "????/??/?? ??:??";
 pub const UNKNOWN_HHMM: &str = "??:??";

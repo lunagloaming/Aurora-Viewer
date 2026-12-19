@@ -132,6 +132,7 @@ pub mod calling_cards;
 pub mod object_motion_trace;
 pub mod shape_tween;
 
+pub mod account_links; // readable names for the account folders (account_links.rs)
 pub mod ao_preview;
 mod arrival_wait;
 pub mod avatar_cache;
@@ -3734,7 +3735,18 @@ impl World {
                 // the account is known: its transcripts open
                 self.chat_log.login_named(l.agent_id, Some((&l.first_name, &l.last_name)));
                 // the money log for Global Accountant (money_log.rs), on the transcripts' grid
-                self.money_log.login(l.agent_id, &l.first_name, &l.last_name, self.chat_log.identity().map_or("", |i| i.grid.as_str()));
+                self.money_log.login(
+                    l.agent_id,
+                    &l.first_name,
+                    &l.last_name,
+                    self.chat_log.identity().map_or("", |i| i.grid.as_str()),
+                );
+                account_links::update(
+                    l.agent_id,
+                    &l.first_name,
+                    &l.last_name,
+                    self.chat_log.identity().map_or("", |i| i.grid.as_str()),
+                ); // account_links.rs
                 // LLChatServiceHistory::start, in the account's own folder
                 self.chat_service_login();
                 if self.chat_log.cfg.import_at_login

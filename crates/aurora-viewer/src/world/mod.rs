@@ -6495,7 +6495,8 @@ impl World {
             im.timestamp
         );
         if last != before && (im.offline || im.dialog == d::GROUP_NOTICE) {
-            self.notifications.set_shown(last, chat_log::format::reported(im.timestamp));
+            self.notifications
+                .set_shown(last, chat_log::format::sent_time(im.timestamp, im.offline));
         }
         // The notice that hides who gave, or who answered what we gave,
         // links no one: their stand-in is plain text, as the `rlvanonym`
@@ -6606,7 +6607,7 @@ impl World {
                 from,
                 parts.map_or("", |p| p.0),
                 body,
-                chat_log::format::reported(im.timestamp),
+                chat_log::format::sent_time(im.timestamp, im.offline),
             );
         }
         let id = self.notifications.push(Kind::Group, title, text, data);

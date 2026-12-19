@@ -226,6 +226,7 @@ impl World {
     /// resident and us gets its card and its line in their transcript, and
     /// L$ received their notice (process_money_balance_reply_extended).
     pub fn payment(&mut self, ev: &aurora_net::NetEvent) {
+        self.money_log.on_event(self.agent_id, ev); // Global Accountant (money_log.rs)
         let aurora_net::NetEvent::MoneyTransaction {
             id,
             success,

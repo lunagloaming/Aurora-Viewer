@@ -6487,13 +6487,8 @@ impl World {
         let last = self.notifications.last_id();
         // local branch: the card of a group notice, or of a message kept
         // while we were offline, shows the moment the grid says it was
-        // sent, question marks when it says none (never its arrival)
-        log::info!(
-            "card message: dialog {} offline {} reported time {} (0: none)",
-            im.dialog,
-            im.offline,
-            im.timestamp
-        );
+        // sent; a live one that says none, its arrival; an offline one
+        // that says none, question marks
         if last != before && (im.offline || im.dialog == d::GROUP_NOTICE) {
             self.notifications
                 .set_shown(last, chat_log::format::sent_time(im.timestamp, im.offline));
@@ -6593,14 +6588,8 @@ impl World {
         };
         // its line in the group's chat (FSGroupNoticesToIMLog), kept when
         // the card is closed
-        // local branch: shown at the moment the grid says it was sent, or
-        // question marks; its arrival is only logged
-        log::info!(
-            "group notice: offline {} reported time {} (0: none), received {}",
-            im.offline,
-            im.timestamp,
-            notification_history::secs(SystemTime::now())
-        );
+        // local branch: shown at the moment the grid says it was sent (a
+        // live notice says none: its arrival)
         if let Some(group) = group {
             self.group_notice_to_chat(
                 group,

@@ -441,7 +441,8 @@ impl World {
     /// system line here, where the Legacy Viewer writes it under the
     /// sender's name: it is no message of theirs, and the subjects format
     /// names them.
-    pub(super) fn group_notice_to_chat(&mut self, group: Uuid, sender: &str, subject: &str, body: &str) {
+    /// `sent`: the moment the grid gave for it (`format::UNKNOWN_TIME` for none).
+    pub(super) fn group_notice_to_chat(&mut self, group: Uuid, sender: &str, subject: &str, body: &str, sent: SystemTime) {
         let cfg = self.groups.notices_in_chat;
         if !cfg.on || !self.groups.is_member(&group) {
             return;
@@ -449,7 +450,7 @@ impl World {
         let Some(text) = notice_chat_text(sender, subject, body, cfg.subjects) else {
             return;
         };
-        let l = line(String::new(), text, ChatKind::System, Uuid::nil(), SystemTime::now());
+        let l = line(String::new(), text, ChatKind::System, Uuid::nil(), sent);
         if self.social.has_session(&group) {
             self.session_push(group, l, false);
         } else {
@@ -1005,11 +1006,17 @@ impl World {
             if !inv.from_name.is_empty() {
                 self.social.names.entry(inv.from).or_insert_with(|| inv.from_name.clone());
             }
-            let text = saved_prefix(inv.offline, inv.timestamp) + &inv.message;
+            let text = inv.message.clone();
             // FSOpenIMContainerOnOfflineMessage (`Social::offline_ims`)
             self.social.offline_ims |= inv.offline;
-            let now = SystemTime::now();
-            let l = line(inv.from_name.clone(), text, ChatKind::Im, inv.from, now);
+            // kept while we were offline: the moment the grid says it was
+            // sent, or none (local branch, in place of "(Saved at …)")
+            let at = if inv.offline {
+                super::chat_log::format::reported(inv.timestamp)
+            } else {
+                SystemTime::now()
+            };
+            let l = line(inv.from_name.clone(), text, ChatKind::Im, inv.from, at);
             self.session_push(session, l, true);
             // sessionAdded with has_offline_msg
             if inv.offline && new {
@@ -1192,15 +1199,6 @@ fn session_event_error(event: &str, code: &str) -> String {
         // no code at all (a message without one is the catch-all above)
         (_, None) => format!("{}.", aurora_i18n::tr!("world-groups-action-denied")),
     }
-}
-
-/// "(Saved <date>) " of offline messages.
-fn saved_prefix(offline: bool, timestamp: u32) -> String {
-    if !offline {
-        return String::new();
-    }
-    let t = SystemTime::UNIX_EPOCH + Duration::from_secs(timestamp as u64);
-    aurora_i18n::tr!("world-groups-saved-at", value0 = crate::ui::chat::hhmm_24(t).to_string())
 }
 
 #[cfg(test)]

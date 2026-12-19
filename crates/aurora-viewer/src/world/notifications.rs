@@ -393,7 +393,13 @@ pub struct NoticeAttachment {
 #[derive(Debug, Clone)]
 pub struct Notification {
     pub id: u64,
+    /// When it reached us: the order, the expiry and the history's day.
     pub time: SystemTime,
+    /// The moment its card shows (local branch): its arrival, except for a
+    /// group notice or a message kept while we were offline, which show the
+    /// moment the grid says they were sent, `UNKNOWN_TIME` when it says none
+    /// (`set_shown`).
+    pub shown: SystemTime,
     pub kind: Kind,
     pub title: String,
     pub body: String,
@@ -515,6 +521,7 @@ impl Notification {
         };
         Entry {
             time: history::secs(self.time),
+            shown: (self.shown != self.time).then(|| history::secs(self.shown)),
             look: self.kind.look(),
             title: self.title.clone(),
             body: self.body.clone(),
@@ -695,6 +702,13 @@ impl Notifications {
         self.next
     }
 
+    /// The moment the card `id` shows (`Notification::shown`).
+    pub fn set_shown(&mut self, id: u64, at: SystemTime) {
+        if let Some(n) = self.list.iter_mut().find(|n| n.id == id) {
+            n.shown = at;
+        }
+    }
+
     /// The notice `id` names its resident from now on, whoever stands
     /// around and whatever RLVa's `@shownames` hides later. The Legacy
     /// Viewer decides once, when the notice is made, and writes the link of
@@ -784,9 +798,11 @@ impl Notifications {
 
     pub fn push(&mut self, kind: Kind, title: impl Into<String>, body: impl Into<String>, data: Data) -> u64 {
         self.next += 1;
+        let now = SystemTime::now();
         self.list.push(Notification {
             id: self.next,
-            time: SystemTime::now(),
+            time: now,
+            shown: now,
             kind,
             title: title.into(),
             body: body.into(),
@@ -1003,6 +1019,7 @@ impl Notifications {
         let id = self.push(Kind::of_look(e.look), e.title.clone(), e.body.clone(), Data::None);
         if let Some(n) = self.list.iter_mut().find(|n| n.id == id) {
             n.time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(e.time);
+            n.shown = e.shown_time();
             n.name_links = e.name_links.clone();
         }
         if e.named {

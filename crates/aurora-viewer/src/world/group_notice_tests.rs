@@ -246,3 +246,63 @@ fn without_an_open_group_chat_the_line_goes_to_the_transcript_only() {
     assert!(world.chat_log.flush(Duration::from_secs(10)));
     std::fs::remove_dir_all(&root).expect("temp folder removed");
 }
+
+/// Local branch: a notice's card shows the moment the grid gives for it,
+/// live or kept offline, and question marks when it gives none; never the
+/// moment it reached us. Its history entry keeps that moment.
+#[test]
+fn a_notice_shows_the_moment_it_was_sent_or_none() {
+    use super::chat_log::format;
+    let sent = format::parse_stamp("2026/12/16 00:21").unwrap();
+    let secs = sent.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs() as u32;
+    for offline in [false, true] {
+        let mut w = world();
+        let mut m = notice(None);
+        m.offline = offline;
+        m.timestamp = secs;
+        w.apply(NetEvent::InstantMessage(m));
+        let n = w.notifications.list.last().expect("notice listed");
+        assert_eq!(n.shown, sent, "offline {offline}");
+        assert!(n.time > sent, "arrival kept for the order");
+        let entry = n.history_entry(super::notification_history::Outcome::Read);
+        assert_eq!(entry.shown_time(), sent);
+        let mut w = world();
+        let mut m = notice(None);
+        m.offline = offline;
+        m.timestamp = 0;
+        w.apply(NetEvent::InstantMessage(m));
+        let n = w.notifications.list.last().expect("notice listed");
+        assert_eq!(n.shown, format::UNKNOWN_TIME, "offline {offline}");
+        let entry = n.history_entry(super::notification_history::Outcome::Read);
+        assert_eq!(entry.shown_time(), format::UNKNOWN_TIME);
+    }
+}
+
+/// Local branch: any other card shows when it arrived, unless it came from
+/// a message kept while we were offline.
+#[test]
+fn an_offline_offer_shows_the_moment_it_was_sent() {
+    use super::chat_log::format;
+    let offer = |offline: bool, timestamp: u32| InstantMessage {
+        from_agent_id: SENDER,
+        from_name: "Violet Wolf".into(),
+        to_agent_id: Uuid::from_u128(9),
+        dialog: d::FRIENDSHIP_OFFERED,
+        session_id: TX,
+        message: "Be my friend?".into(),
+        offline,
+        from_group: false,
+        binary_bucket: vec![0],
+        timestamp,
+    };
+    let mut w = world();
+    w.apply(NetEvent::InstantMessage(offer(true, 1_800_000_000)));
+    assert_eq!(w.notifications.list.last().unwrap().shown, format::reported(1_800_000_000));
+    let mut w = world();
+    w.apply(NetEvent::InstantMessage(offer(true, 0)));
+    assert_eq!(w.notifications.list.last().unwrap().shown, format::UNKNOWN_TIME);
+    let mut w = world();
+    w.apply(NetEvent::InstantMessage(offer(false, 1_800_000_000)));
+    let n = w.notifications.list.last().unwrap();
+    assert_eq!(n.shown, n.time);
+}

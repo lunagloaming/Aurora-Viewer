@@ -1172,14 +1172,16 @@ fn history_card(ui: &mut egui::Ui, p: &Palette, icons: &Icons, world: &World, e:
                     ui.add(egui::Image::new(t).tint(accent).fit_to_exact_size(Vec2::splat(16.0)));
                 }
                 ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        // keep room for the time
-                        let time = hhmm(e.time);
-                        let w = (ui.available_width() - 12.0 - cards::time_width(ui, &time)).max(40.0);
+                    ui.horizontal_top(|ui| {
+                        // keep room for the date and time
+                        let time = cards::card_stamp(e.shown_time());
+                        let w = (ui.available_width() - 12.0 - cards::stamp_width(ui, &time)).max(40.0);
                         ui.allocate_ui(Vec2::new(w, 18.0), |ui| {
                             cards::text::show(ui, p, &e.title, &e.name_links, 12.5, p.ink, true, true, entry_text(e).names);
                         });
-                        ui.label(RichText::new(time).size(10.5).color(p.muted_dim));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                            cards::stamp_label(ui, p, &time);
+                        });
                     });
                     if !e.body.is_empty() {
                         super::chat::text_with_links(ui, p, world, entry_text(e), &e.body, &e.name_links, 12.0, p.muted);
@@ -1208,10 +1210,6 @@ fn history_card(ui: &mut egui::Ui, p: &Palette, icons: &Icons, world: &World, e:
             });
         });
     out
-}
-
-fn hhmm(secs: u64) -> String {
-    super::chat::hhmm(at(secs))
 }
 
 pub mod aurora;

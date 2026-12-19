@@ -676,7 +676,14 @@ impl World {
             .into_iter()
             .filter(|e| keep_all || !e.text.is_empty())
             .map(|e| {
-                last = e.time.unwrap_or(last);
+                // a line written without its moment stays without one; an
+                // unstamped continuation takes the one before
+                let time = if super::chat_log::format::is_unknown_stamp(&e.stamp) {
+                    super::chat_log::format::UNKNOWN_TIME
+                } else {
+                    last = e.time.unwrap_or(last);
+                    last
+                };
                 let kind = if e.is_system() || e.from.is_empty() {
                     ChatKind::System
                 } else if self.is_own_log_name(&own, &e.from) {
@@ -696,7 +703,7 @@ impl World {
                     _ => Uuid::nil(),
                 };
                 ChatLine {
-                    time: last,
+                    time,
                     from: if kind == ChatKind::System { String::new() } else { e.from },
                     text: e.text,
                     kind,
@@ -1419,6 +1426,8 @@ mod tests {
 
     #[test]
     fn a_message_kept_while_offline_says_when_it_was_sent() {
+        // local branch: stamped with the moment the grid gives, its text as
+        // sent, with no "(Saved <date>)" before it
         let root = temp();
         let jane = Uuid::from_u128(2);
         let mut w = world(&root, Uuid::from_u128(1));
@@ -1429,18 +1438,44 @@ mod tests {
         w.on_im(m);
         settle(&mut w);
         let line = &w.social.ims[0].lines[0];
-        // "(Saved <date>) " then the text; shown and written as received now
-        // (the brackets and the date's order are the language's)
-        let saved = line.text.strip_suffix(" see you tomorrow").unwrap_or_default();
-        assert!(saved.contains("09:30") && saved.contains("2026"), "{}", line.text);
-        assert!(line.time > sent + Duration::from_secs(3600));
+        assert_eq!(line.text, "see you tomorrow");
+        assert_eq!(line.time, sent);
         assert_eq!(line.origin, Origin::Live);
         assert_eq!(w.social.ims[0].unread, 1);
-        let written = file_texts(&w, "Jane Doe");
-        assert_eq!(written, [("Jane Doe".to_owned(), line.text.clone())]);
-        // a message that is not from storage has no such prefix
+        let path = w.chat_log.file_of("Jane Doe").unwrap();
+        let written = chat_log::store::read_tail(&path).unwrap_or_default();
+        assert_eq!(written.len(), 1);
+        assert_eq!(written[0].stamp, "2026/10/11 09:30");
+        assert_eq!(written[0].text, "see you tomorrow");
+        // a message that is not from storage is stamped as it arrives
         w.on_im(im(jane, "Jane Doe", "hello"));
         assert_eq!(w.social.ims[0].lines[1].text, "hello");
+        assert!(w.social.ims[0].lines[1].time > sent + Duration::from_secs(3600));
+        clean(&w, &root);
+    }
+
+    #[test]
+    fn a_message_kept_while_offline_without_a_time_says_so() {
+        // local branch: no time from the grid is question marks, never the
+        // moment it reached us, and reads back as unknown
+        let root = temp();
+        let jane = Uuid::from_u128(2);
+        let mut w = world(&root, Uuid::from_u128(1));
+        let mut m = im(jane, "Jane Doe", "no date on this one");
+        m.offline = true;
+        m.timestamp = 0;
+        w.on_im(m);
+        settle(&mut w);
+        let line = &w.social.ims[0].lines[0];
+        assert_eq!(line.time, format::UNKNOWN_TIME);
+        assert_eq!(crate::ui::chat::hhmm(line.time), format::UNKNOWN_HHMM);
+        let path = w.chat_log.file_of("Jane Doe").unwrap();
+        let written = chat_log::store::read_tail(&path).unwrap_or_default();
+        assert_eq!(written[0].stamp, format::UNKNOWN_STAMP);
+        assert_eq!(written[0].from, "Jane Doe");
+        assert_eq!(written[0].text, "no date on this one");
+        let back = w.history_lines(written, false, false, Some(jane));
+        assert_eq!(back[0].time, format::UNKNOWN_TIME);
         clean(&w, &root);
     }
 

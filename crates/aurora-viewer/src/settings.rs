@@ -1560,7 +1560,7 @@ pub struct Settings {
     /// Write instant messages, group chats and conferences to text files in
     /// the account's folder (Firestorm KeepConversationLogTranscripts = 2).
     pub log_im: bool,
-    /// Write the nearby chat too (Firestorm LogNearbyChat, off).
+    /// Write the nearby chat too (Firestorm LogNearbyChat; on here).
     pub log_nearby: bool,
     /// Keep the conversation log: who we had an instant message, group chat
     /// or conference with, and when (the Legacy Viewer's
@@ -3271,7 +3271,7 @@ impl Default for Settings {
             toast_gap: TOAST_GAP,
             notification_width: 0.0,
             log_im: true,
-            log_nearby: false,
+            log_nearby: true,
             log_conversations: true,
             conversation_log: Default::default(),
             reopen_ims: false,

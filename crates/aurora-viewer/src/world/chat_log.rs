@@ -432,7 +432,7 @@ impl ChatLog {
                 // queue full), the default folder, which needs no reading
                 let place = place.unwrap_or_else(|| {
                     log::warn!("conversation transcripts: the account's folder could not be worked out; the default one is used");
-                    let root = self.default_accounts.clone().unwrap_or_else(crate::settings::accounts_dir);
+                    let root = self.default_accounts.clone().unwrap_or_else(crate::settings::default_chat_log_dir);
                     Placement {
                         dir: store::folder(&root, &open.identity),
                         shared: false,

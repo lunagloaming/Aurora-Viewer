@@ -71,16 +71,6 @@ fn message(m: &Llsd) -> InstantMessage {
         other => other.as_str() == "Y",
     };
     let dialog = m.get("dialog").as_i32() as u8;
-    // local branch: what the grid gave as the moment it was sent, missing
-    // or not, to tell "no time" from a time we drop (no names, no text)
-    log::info!(
-        "offline message: dialog {dialog}, timestamp field {}",
-        if m.has("timestamp") {
-            format!("{:?}", m.get("timestamp"))
-        } else {
-            "absent".to_owned()
-        }
-    );
     let mut session_id = m.get("transaction-id").as_uuid();
     if session_id.is_nil() && dialog == DIALOG_FROM_TASK {
         session_id = m.get("asset_id").as_uuid();

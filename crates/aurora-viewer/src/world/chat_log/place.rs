@@ -76,7 +76,7 @@ pub fn place(req: &Request) -> Placement {
     let root = accounts
         .map(Path::to_path_buf)
         .or_else(|| req.default_accounts.clone())
-        .unwrap_or_else(crate::settings::accounts_dir);
+        .unwrap_or_else(crate::settings::default_chat_log_dir);
     Placement {
         dir: store::folder(&root, &req.identity),
         shared: false,

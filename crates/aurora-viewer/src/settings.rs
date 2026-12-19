@@ -1515,7 +1515,7 @@ pub struct Settings {
     /// Write instant messages, group chats and conferences to text files in
     /// the account's folder (Firestorm KeepConversationLogTranscripts = 2).
     pub log_im: bool,
-    /// Write the nearby chat too (Firestorm LogNearbyChat, off).
+    /// Write the nearby chat too (Firestorm LogNearbyChat; on here).
     pub log_nearby: bool,
     /// Keep the conversation log: who we had an instant message, group chat
     /// or conference with, and when (the Legacy Viewer's
@@ -3163,7 +3163,7 @@ impl Default for Settings {
             toast_gap: TOAST_GAP,
             notification_width: 0.0,
             log_im: true,
-            log_nearby: false,
+            log_nearby: true,
             log_conversations: true,
             conversation_log: Default::default(),
             reopen_ims: false,
@@ -3548,6 +3548,18 @@ pub(crate) fn default_config_root() -> PathBuf {
 /// groups.
 pub fn account_dir(agent: &uuid::Uuid) -> PathBuf {
     accounts_dir().join(agent.to_string())
+}
+
+/// The default folder of the conversation transcripts (IMs, group chats,
+/// conferences and nearby chat) when none is chosen: `~/.auroraviewer`,
+/// one folder per account inside. Tests and the demo keep `accounts_dir`.
+pub fn default_chat_log_dir() -> PathBuf {
+    if unit_test_root().is_some() || aurora_updater::test_environment().is_some() || std::env::var_os("AURORA_DEMO").is_some() {
+        return accounts_dir();
+    }
+    directories::BaseDirs::new()
+        .map(|d| d.home_dir().join(".auroraviewer"))
+        .unwrap_or_else(accounts_dir)
 }
 
 /// The folder that holds one folder per account id. An account id says

@@ -12330,6 +12330,7 @@ impl App {
             self.world.notify_deliveries(&deliveries);
         }
         self.world.poll_transcripts();
+        self.world.poll_money_log(); // Global Accountant (world/money_log.rs)
         self.poll_chat_import();
         self.poll_legacy_lists();
         self.update_hover_height();

@@ -191,6 +191,7 @@ pub mod mannequins;
 pub mod marketplace;
 pub mod maturity;
 pub mod mirror;
+pub mod money_log; // the money log for Global Accountant (money_log.rs)
 pub mod motion;
 pub mod mutes;
 pub mod names;
@@ -739,6 +740,8 @@ pub struct World {
     pub notice_topics: notice_topics::Topics,
     /// Conversation transcripts of the account logged in.
     pub chat_log: chat_log::ChatLog,
+    /// The money log for Global Accountant (money_log.rs).
+    pub money_log: money_log::MoneyLog,
     /// The Chat Service's direct-IM history (direct_history.rs).
     pub chat_service: direct_history::ChatService,
     /// The last import's result, for the app.
@@ -1354,6 +1357,7 @@ impl World {
             fly_override: false,
             notice_topics: Default::default(),
             chat_log: Default::default(),
+            money_log: Default::default(),
             chat_service: Default::default(),
             import_report: None,
             nearby_history: Default::default(),
@@ -3729,6 +3733,8 @@ impl World {
                 self.agent.rotate_grabbed = false;
                 // the account is known: its transcripts open
                 self.chat_log.login_named(l.agent_id, Some((&l.first_name, &l.last_name)));
+                // the money log for Global Accountant (money_log.rs), on the transcripts' grid
+                self.money_log.login(l.agent_id, &l.first_name, &l.last_name, self.chat_log.identity().map_or("", |i| i.grid.as_str()));
                 // LLChatServiceHistory::start, in the account's own folder
                 self.chat_service_login();
                 if self.chat_log.cfg.import_at_login
@@ -5436,6 +5442,7 @@ impl World {
                 None
             }
             NetEvent::Balance(b) => {
+                self.money_log.on_event(self.agent_id, &ev); // Global Accountant (money_log.rs)
                 // the app compares with UISndMoneyChangeThreshold
                 self.balance_changes.push((self.balance, b));
                 self.balance = Some(b);

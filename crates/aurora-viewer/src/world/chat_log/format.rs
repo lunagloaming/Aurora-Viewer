@@ -147,9 +147,26 @@ fn unix_of(time: SystemTime) -> i64 {
     }
 }
 
+/// The time of a line or a card whose moment is not known: the zero time
+/// (`UNIX_EPOCH`). A message the grid reports no time for gets it, never the
+/// moment it reached us (local branch).
+pub const UNKNOWN_TIME: SystemTime = UNIX_EPOCH;
+/// How an unknown moment is written, with and without its date.
+pub const UNKNOWN_STAMP: &str = "????/??/?? ??:??";
+pub const UNKNOWN_HHMM: &str = "??:??";
+
+/// The moment of a Unix time the grid reported, `UNKNOWN_TIME` for none (0).
+pub fn reported(timestamp: u32) -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(u64::from(timestamp))
+}
+
 /// LLLogChat::timestamp2LogString with a 24 hour clock: "2026/10/12 14:05",
-/// or "14:05" without the date (LogTimestampDate off).
+/// or "14:05" without the date (LogTimestampDate off). An unknown moment is
+/// written as question marks (`UNKNOWN_STAMP`).
 pub fn stamp(time: SystemTime, with_date: bool) -> String {
+    if time == UNKNOWN_TIME {
+        return if with_date { UNKNOWN_STAMP } else { UNKNOWN_HHMM }.to_owned();
+    }
     let t = Slt::of(time);
     if with_date {
         format!("{:04}/{:02}/{:02} {:02}:{:02}", t.year, t.month, t.day, t.hour, t.minute)
@@ -257,7 +274,12 @@ pub fn starts_with_stamp(line: &str) -> bool {
 
 /// "2009/11/20 3:00", "3:00", "3:00:59 PM"...
 fn is_stamp(s: &str) -> bool {
-    stamp_fields(s).is_some()
+    is_unknown_stamp(s) || stamp_fields(s).is_some()
+}
+
+/// The question marks of a line whose moment is not known (`stamp`).
+pub fn is_unknown_stamp(s: &str) -> bool {
+    s == UNKNOWN_STAMP || s == UNKNOWN_HHMM
 }
 
 /// (date, hour, minute, second, pm) of a timestamp.

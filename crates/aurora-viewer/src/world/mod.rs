@@ -1231,23 +1231,6 @@ const OWN_ANIMATIONS_WAIT: std::time::Duration = std::time::Duration::from_secs(
 pub const IM_TYPING_START: u8 = 41;
 pub const IM_TYPING_STOP: u8 = 42;
 
-/// "(Saved <date>) " before a message kept while we were offline, with the
-/// moment it was sent (Second Life time, like the times of the chat).
-fn saved_prefix(timestamp: u32) -> String {
-    if timestamp == 0 {
-        return String::new();
-    }
-    let t = chat_log::format::Slt::from_unix(i64::from(timestamp));
-    let month = crate::ui::land::months()[(t.month.clamp(1, 12) - 1) as usize];
-    aurora_i18n::tr!(
-        "world-im-saved",
-        day = t.day.to_string(),
-        month = month.to_string(),
-        year = t.year.to_string(),
-        time = format!("{:02}:{:02}", t.hour, t.minute)
-    ) + " "
-}
-
 /// The largest region a grid can have (Constants.MaximumRegionSize,
 /// OpenSim): a corrupt patch number must not make a land grid of gigabytes.
 pub const MAX_REGION_SIZE: u32 = 4096;
@@ -6149,16 +6132,18 @@ impl World {
             self.social.session_mut(im.from_agent_id);
             let open = attention::Open::Conversation(im.from_agent_id);
             self.keyword_alert(im.from_agent_id, &from, &im.message, false, open);
-            // a message kept while we were offline says when it was sent
-            // ("(Saved <date>)" before the text, llimprocessing.cpp)
-            let text = if im.offline {
-                saved_prefix(im.timestamp) + &im.message
-            } else {
-                im.message.clone()
-            };
+            // a message kept while we were offline is stamped with the
+            // moment the grid says it was sent, or none (local branch: the
+            // Second Life viewer writes "(Saved <date>)" before the text
+            // and stamps the line with its arrival)
+            let text = im.message.clone();
             self.social.offline_ims |= im.offline;
             let line = ChatLine {
-                time: SystemTime::now(),
+                time: if im.offline {
+                    chat_log::format::reported(im.timestamp)
+                } else {
+                    SystemTime::now()
+                },
                 from,
                 text,
                 kind: ChatKind::Im,
@@ -6254,12 +6239,12 @@ impl World {
                 slurl,
             });
         }
-        // an object's message kept while we were offline (IM_FROM_TASK)
-        let text = if im.offline && im.dialog == 19 {
-            saved_prefix(im.timestamp) + &im.message
-        } else {
-            im.message
-        };
+        // an object's message kept while we were offline (IM_FROM_TASK):
+        // stamped with the moment the grid says it was sent, or none
+        if im.offline && im.dialog == 19 {
+            time = chat_log::format::reported(im.timestamp);
+        }
+        let text = im.message;
         // an object's message by FSFlashOnObjectIM, told like an IM by its
         // name (GrowlManager::onNearbyChatMessage)
         let cause = if im.dialog == 19 {
@@ -6500,6 +6485,18 @@ impl World {
                 | d::MESSAGEBOX
         );
         let last = self.notifications.last_id();
+        // local branch: the card of a group notice, or of a message kept
+        // while we were offline, shows the moment the grid says it was
+        // sent, question marks when it says none (never its arrival)
+        log::info!(
+            "card message: dialog {} offline {} reported time {} (0: none)",
+            im.dialog,
+            im.offline,
+            im.timestamp
+        );
+        if last != before && (im.offline || im.dialog == d::GROUP_NOTICE) {
+            self.notifications.set_shown(last, chat_log::format::reported(im.timestamp));
+        }
         // The notice that hides who gave, or who answered what we gave,
         // links no one: their stand-in is plain text, as the `rlvanonym`
         // link of the Legacy Viewer is (`name_giver_notice`).
@@ -6595,8 +6592,22 @@ impl World {
         };
         // its line in the group's chat (FSGroupNoticesToIMLog), kept when
         // the card is closed
+        // local branch: shown at the moment the grid says it was sent, or
+        // question marks; its arrival is only logged
+        log::info!(
+            "group notice: offline {} reported time {} (0: none), received {}",
+            im.offline,
+            im.timestamp,
+            notification_history::secs(SystemTime::now())
+        );
         if let Some(group) = group {
-            self.group_notice_to_chat(group, from, parts.map_or("", |p| p.0), body);
+            self.group_notice_to_chat(
+                group,
+                from,
+                parts.map_or("", |p| p.0),
+                body,
+                chat_log::format::reported(im.timestamp),
+            );
         }
         let id = self.notifications.push(Kind::Group, title, text, data);
         if let (Some(group), Some(name)) = (group, group_name) {

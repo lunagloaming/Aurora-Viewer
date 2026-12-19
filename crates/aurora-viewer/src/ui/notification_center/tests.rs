@@ -7,6 +7,7 @@ fn teleport_history_hides_old_destinations_and_actions_under_showloc() {
     use crate::world::notification_history::{Entry, Follow, Look, Outcome};
     let original = Entry {
         time: 0,
+        shown: None,
         look: Look::Teleport,
         title: "Tess offers a teleport".into(),
         body: "Test Destination (12, 34, 56)".into(),

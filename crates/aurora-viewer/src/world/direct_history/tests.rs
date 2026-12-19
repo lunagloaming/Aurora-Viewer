@@ -199,7 +199,9 @@ fn an_offline_message_is_captured_at_its_send_time_with_its_own_text() {
     w.on_im(im("while you were away", true, BASE as u32));
     w.chat_service_settle();
     let line = &w.social.ims[0].lines[0];
-    assert!(line.text.ends_with("while you were away") && line.text != "while you were away");
+    // local branch: its text as sent, stamped with its send time
+    assert_eq!(line.text, "while you were away");
+    assert_eq!(line.time, crate::world::chat_log::format::reported(BASE as u32));
     let c = &w.chat_service.views[&JANE].captures[0];
     assert_eq!(c.context.original_text.as_deref(), Some("while you were away"));
     assert_eq!(c.context.time_source, Some(TimeSource::Sent));

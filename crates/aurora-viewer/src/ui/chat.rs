@@ -1387,8 +1387,8 @@ fn message_color(line: &crate::world::ChatLine, p: &Palette, world: &World) -> C
 
 /// Time of a chat line, in Second Life time as the Legacy Viewer shows it
 /// and as the transcripts have it ("hour,datetime,slt"), in 12 or 24 hours
-/// as the bars' clock (`clock::chat_twelve_hours`). Empty for a line whose
-/// time is unknown (history without a timestamp).
+/// as the bars' clock (`clock::chat_twelve_hours`). Question marks for a
+/// line whose time is unknown (`format::UNKNOWN_TIME`).
 pub(crate) fn hhmm(t: std::time::SystemTime) -> String {
     hhmm_in(t, super::bars::clock::chat_twelve_hours())
 }
@@ -1401,8 +1401,8 @@ pub(crate) fn hhmm_24(t: std::time::SystemTime) -> String {
 }
 
 fn hhmm_in(t: std::time::SystemTime, twelve: bool) -> String {
-    if t == std::time::UNIX_EPOCH {
-        return String::new();
+    if t == crate::world::chat_log::format::UNKNOWN_TIME {
+        return crate::world::chat_log::format::UNKNOWN_HHMM.to_owned();
     }
     let t = Slt::of(t);
     super::bars::clock::hour_text(t.hour, t.minute, "", twelve)
@@ -3446,11 +3446,7 @@ fn shown_text(world: &World, scope: NameScope, line: &crate::world::ChatLine, na
 /// "[12:34] Name: " ("[12:34] " for an emote or a notice, whose text says
 /// who). A drag never takes it (#5416).
 fn copy_prefix(line: &crate::world::ChatLine, name: &str) -> String {
-    let time = if line.time == std::time::UNIX_EPOCH {
-        String::new()
-    } else {
-        format!("[{}] ", hhmm(line.time))
-    };
+    let time = format!("[{}] ", hhmm(line.time));
     let emote = line.text.starts_with("/me ") || line.text.starts_with("/me'");
     if line.kind.is_notice() || emote {
         time

@@ -296,6 +296,36 @@ fn message_excerpt(world: &World, body: &str) -> String {
     text
 }
 
+/// The moment of a card (local branch: every card shows its date): its
+/// date over its time, in Second Life time; question marks for a moment
+/// the grid did not give (`format::UNKNOWN_TIME`).
+pub(super) fn card_stamp(t: std::time::SystemTime) -> [String; 2] {
+    use crate::world::chat_log::format;
+    let date = if t == format::UNKNOWN_TIME {
+        format::UNKNOWN_STAMP.split(' ').next().unwrap_or_default().to_owned()
+    } else {
+        let s = format::Slt::of(t);
+        format!("{:04}/{:02}/{:02}", s.year, s.month, s.day)
+    };
+    [date, super::chat::hhmm(t)]
+}
+
+/// The width of a card's stamp (`card_stamp`), its wider line.
+pub(super) fn stamp_width(ui: &egui::Ui, stamp: &[String; 2]) -> f32 {
+    time_width(ui, &stamp[0]).max(time_width(ui, &stamp[1]))
+}
+
+/// A card's stamp, its two lines right-aligned, at the top of the space
+/// left on the right of its row.
+pub(super) fn stamp_label(ui: &mut egui::Ui, p: &Palette, stamp: &[String; 2]) {
+    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for line in stamp {
+            ui.label(RichText::new(line.as_str()).size(10.5).color(p.muted_dim));
+        }
+    });
+}
+
 /// The width of a card's time ("20:41", or "8:41 PM" in 12 hours), so its
 /// title is cut before it.
 pub(super) fn time_width(ui: &egui::Ui, time: &str) -> f32 {
@@ -341,9 +371,9 @@ pub(super) fn person_card(
                 super::presence::paint_dot(ui.painter(), p, pic, s, p.panel.blend(surface));
             }
             ui.vertical(|ui| {
-                ui.horizontal(|ui| {
-                    let time = super::chat::hhmm(n.time);
-                    let w = (ui.available_width() - 34.0 - time_width(ui, &time)).max(40.0);
+                ui.horizontal_top(|ui| {
+                    let time = card_stamp(n.shown);
+                    let w = (ui.available_width() - 34.0 - stamp_width(ui, &time)).max(40.0);
                     let title = if count > 1 {
                         format!("{} ({count})", n.title)
                     } else {
@@ -362,7 +392,7 @@ pub(super) fn person_card(
                             world.notifications.names_of(n),
                         );
                     });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                         let (r, resp) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
                         close = r;
                         if resp.hovered() {
@@ -376,7 +406,7 @@ pub(super) fn person_card(
                                 if resp.hovered() { p.ink } else { p.muted },
                             );
                         }
-                        ui.label(RichText::new(time).size(10.5).color(p.muted_dim));
+                        stamp_label(ui, p, &time);
                     });
                 });
                 let shown = world.notification_body(n);
@@ -507,7 +537,7 @@ pub(super) fn card(
             if script {
                 ui.spacing_mut().interact_size.y = 24.0;
             }
-            ui.horizontal(|ui| {
+            ui.horizontal_top(|ui| {
                 if !aurora {
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(18.0), egui::Sense::hover());
                     if let Some(t) = picture {
@@ -526,8 +556,8 @@ pub(super) fn card(
                     super::widgets::maturity_badge_of(ui, p, n.maturity, 14.0);
                 }
                 // keep room for the time and the close button
-                let time = super::chat::hhmm(n.time);
-                let w = (ui.available_width() - 34.0 - time_width(ui, &time)).max(40.0);
+                let time = card_stamp(n.shown);
+                let w = (ui.available_width() - 34.0 - stamp_width(ui, &time)).max(40.0);
                 ui.allocate_ui(Vec2::new(w, 18.0), |ui| {
                     if update && aurora {
                         let title = super::notification_center::aurora::title(ui, p, &n.title, 12.5);
@@ -546,9 +576,9 @@ pub(super) fn card(
                         );
                     }
                 });
-                // beside a wrapped title, the time and the close button stay on its first line
-                let align = if wrap_title { egui::Align::Min } else { egui::Align::Center };
-                ui.with_layout(egui::Layout::right_to_left(align), |ui| {
+                // the two-line stamp (date over time) and the close button stay at the top,
+                // wrapped title or not (local branch; Aurora centres them beside a one-line title)
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                     let (r, resp) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::click());
                     if resp.hovered() {
                         ui.painter().rect_filled(r, ui.visuals().window_corner_radius, p.raised);
@@ -573,7 +603,7 @@ pub(super) fn card(
                     if resp.on_hover_text(tip).clicked() {
                         out = Some(Response::Dismiss);
                     }
-                    ui.label(RichText::new(time).size(10.5).color(p.muted_dim));
+                    stamp_label(ui, p, &time);
                 });
             });
             let shown = world.notification_body(n);
@@ -1409,6 +1439,17 @@ fn script_rows(count: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
 
 #[cfg(test)]
 mod tests {
+    /// Local branch: a card's date over its time, or question marks.
+    #[test]
+    fn a_card_stamp_is_its_date_over_its_time() {
+        use crate::world::chat_log::format;
+        let t = format::parse_stamp("2026/12/16 00:21").unwrap();
+        let [date, time] = card_stamp(t);
+        assert_eq!(date, "2026/12/16");
+        assert_eq!(time, crate::ui::chat::hhmm(t));
+        assert_eq!(card_stamp(format::UNKNOWN_TIME), ["????/??/??".to_owned(), "??:??".to_owned()]);
+    }
+
     use super::*;
 
     /// NotificationTipToastLifeTime's default (settings.xml).
@@ -1422,6 +1463,7 @@ mod tests {
         let note = |data| Notification {
             id: 1,
             time: std::time::SystemTime::UNIX_EPOCH,
+            shown: std::time::SystemTime::UNIX_EPOCH,
             kind: Kind::Script,
             title: String::new(),
             body: String::new(),

@@ -93,6 +93,10 @@ pub struct NameLink {
 pub struct Entry {
     /// When it arrived (seconds since the epoch).
     pub time: u64,
+    /// The moment its card showed, when not its arrival
+    /// (`Notification::shown`; 0 for a moment the grid did not give).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<u64>,
     #[serde(default = "info")]
     pub look: Look,
     #[serde(default)]
@@ -109,6 +113,13 @@ pub struct Entry {
     /// (`Notifications::name_resident`): the entry keeps naming them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub named: bool,
+}
+
+impl Entry {
+    /// The moment its card shows (`Notification::shown`).
+    pub fn shown_time(&self) -> SystemTime {
+        UNIX_EPOCH + std::time::Duration::from_secs(self.shown.unwrap_or(self.time))
+    }
 }
 
 fn info() -> Look {
@@ -313,6 +324,7 @@ mod tests {
     fn entry(time: u64, title: &str) -> Entry {
         Entry {
             time,
+            shown: None,
             look: Look::Info,
             title: title.into(),
             body: String::new(),

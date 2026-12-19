@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 /// not use costs one failed directory read. Viewers with another line
 /// format (Singularity, Genesis, Cool VL) and any other folder go through
 /// the folder dialog.
-const APPS: [&str; 14] = [
+const APPS: [&str; 15] = [
     "Firestorm_x64",
     "Firestorm",
     "SecondLife",
@@ -49,6 +49,8 @@ const APPS: [&str; 14] = [
     "Catznip",
     "Megapahit",
     "SLLovenseViewer",
+    // Companion Viewer, a Firestorm fork: its transcripts imported at login too
+    "CompanionViewer",
 ];
 
 /// Alchemy's Linux folder since it follows the XDG layout

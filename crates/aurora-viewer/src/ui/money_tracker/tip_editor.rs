@@ -123,7 +123,7 @@ impl TipEditor {
                 let job = egui::text::LayoutJob::simple(text.as_str().to_owned(), font, p.ink, f32::INFINITY);
                 ui.fonts_mut(|f| f.layout_job(job))
             };
-            egui::ScrollArea::both()
+            crate::ui::scroll_area::ScrollArea::both()
                 .id_salt("tip-tracker-patterns")
                 .auto_shrink([false, false])
                 .max_height(area.height())

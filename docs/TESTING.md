@@ -8423,7 +8423,8 @@ before (`amis`, `groupes`, `repere`, `historique`…) are still accepted.
   `aurora`: the Aurora look (totals, filter, newest first). `legacy`: the
   Legacy Viewer's Time / Name / Amount list. `select`: two rows selected,
   "Copy 2 (CSV)". `undo`: two rows removed and the bar that puts them back.
-  `empty`: nothing recorded yet. A resident paid with the Pay window during
+  `empty`: nothing recorded yet. `tips`: the Aurora look with the Tip
+  Tracker window open over it (the default tip patterns). A resident paid with the Pay window during
   the demo is added as a paid gift while the tracker records.
 - **`AURORA_DEMO_PAYMENT=<mode>`**: a resident's direct payment as a card in
   their conversation (#1198), the Conversations window in sight. `card`:

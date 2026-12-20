@@ -16,10 +16,11 @@ fn earning_amount(random: u128) -> i32 {
 }
 
 impl App {
-    /// Whether transactions are recorded: the window is open (minimized
-    /// included) or tracks when closed.
+    /// Whether transactions are recorded: always, in this build (Aurora:
+    /// the window is open, minimized included, or tracks when closed).
     fn money_tracking(&self) -> bool {
-        self.panels.money_tracker || self.settings.always_track_payments
+        // this build always tracks: its "Track when closed" switch is gone
+        true
     }
 
     /// A MoneyBalanceReply naming a transaction.
@@ -37,27 +38,36 @@ impl App {
     pub(super) fn show_money_tracker(&mut self, ctx: &egui::Context, p: &Palette, a: &mut UiActions) {
         if self.money_tracking() {
             self.money_tracker_ui.tracker.start(std::time::SystemTime::now());
+            // tips passed on by a jar: who really tipped (ui/money_tracker/tips.rs)
+            let ui = &mut self.money_tracker_ui;
+            let found = ui
+                .tips
+                .pair(ui.tracker.payments(), &self.world.tip_lines, std::time::SystemTime::now());
+            for id in found {
+                self.world.social.want_name(id);
+            }
         }
-        let (always, legacy) = (self.settings.always_track_payments, self.settings.legacy_money_tracker);
+        let (always, legacy) = (true, self.settings.legacy_money_tracker);
         let mut open = self.panels.money_tracker;
         let actions = self
             .money_tracker_ui
             .show(ctx, p, &self.world, &self.avatar_pics, &mut open, always, legacy);
         self.panels.money_tracker = open;
+        // the Tip Tracker window (ui/money_tracker/tip_editor.rs)
+        if let Some(lines) = self.money_tracker_ui.tip_editor.show(ctx, p, &self.world.tip_lines) {
+            let result = self.world.tip_lines.set_patterns(lines);
+            self.money_tracker_ui.tip_editor.saved(result);
+        }
         for action in actions {
             match action {
                 TrackerAction::Profile(id) => a.ctx_action = Some(ui::context::CtxAction::Profile(id)),
                 TrackerAction::GroupProfile(id) => self.group_profile_ui.open(&mut self.world, id),
                 TrackerAction::Pay { id, group } => self.open_pay(id, group),
-                TrackerAction::AlwaysTrack(on) => {
-                    self.settings.always_track_payments = on;
-                    self.settings.save();
-                }
             }
         }
     }
 
-    /// AURORA_DEMO_MONEY_TRACKER=aurora|legacy|select|undo|empty
+    /// AURORA_DEMO_MONEY_TRACKER=aurora|legacy|select|undo|empty|tips
     /// (docs/TESTING.md): the window opened on a session of payments, in
     /// the look named (Aurora by default), two rows selected or just
     /// removed, or nothing recorded yet.
@@ -98,6 +108,8 @@ impl App {
         }
         match mode.as_str() {
             "select" => self.money_tracker_ui.demo_select(&[1, 2]),
+            // the Tip Tracker window over it (tip_editor.rs)
+            "tips" => self.money_tracker_ui.tip_editor.open = true,
             "undo" => {
                 self.money_tracker_ui.demo_select(&[0, 2]);
                 self.money_tracker_ui.demo_delete();

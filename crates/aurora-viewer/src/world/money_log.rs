@@ -26,9 +26,10 @@
 //! [`NAME_WAIT`], then written without it).
 
 use crate::world::names::NameScope;
+use crate::world::tip_lines::{PAIR_WINDOW, TipLines, Tipper};
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use uuid::Uuid;
 
 /// The file's name in its folder (the app looks for it).
@@ -48,6 +49,8 @@ struct Transaction {
     change: i32,
     object: String,
     kind: String,
+    /// Paid by an object of someone else's: maybe a tip a jar passed on.
+    passed_on: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -60,6 +63,12 @@ struct Line {
     object: String,
     kind: String,
     since: Instant,
+    /// When the payment came, to pair it with a tip jar's line.
+    at: SystemTime,
+    /// Still to pair with a tip jar's line (tip_lines.rs), until [`PAIR_WINDOW`].
+    tip_pending: bool,
+    /// The tipper a jar named in plain text (no key).
+    named: Option<String>,
 }
 
 #[derive(Default)]
@@ -75,6 +84,8 @@ pub struct MoneyLog {
     pending: Option<Transaction>,
     /// Lines waiting for a name, in arrival order.
     waiting: Vec<Line>,
+    /// The tip jars' lines paired already (tip_lines.rs).
+    used_tips: crate::world::tip_lines::Used,
 }
 
 /// The account's name as the Legacy Viewer's folders write it.
@@ -208,6 +219,7 @@ impl MoneyLog {
             change: if you_paid { -amount } else { amount },
             object,
             kind: kind_of(kind),
+            passed_on: !you_paid && kind == aurora_net::trans::OBJECT_PAYS && !other.is_nil(),
         });
     }
 
@@ -228,6 +240,9 @@ impl MoneyLog {
                 object: t.object,
                 kind: t.kind,
                 since: Instant::now(),
+                at: SystemTime::now(),
+                tip_pending: t.passed_on,
+                named: None,
             },
             None if first => Line {
                 time: String::new(),
@@ -238,6 +253,9 @@ impl MoneyLog {
                 object: String::new(),
                 kind: "balance at login".into(),
                 since: Instant::now(),
+                at: SystemTime::now(),
+                tip_pending: false,
+                named: None,
             },
             // a balance refresh with nothing new
             None if change == 0 => return,
@@ -250,10 +268,35 @@ impl MoneyLog {
                 object: String::new(),
                 kind: "balance changed".into(),
                 since: Instant::now(),
+                at: SystemTime::now(),
+                tip_pending: false,
+                named: None,
             },
         };
         let time = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
         self.waiting.push(Line { time, ..line });
+    }
+
+    /// Pair a tip a jar passed on with the jar's line, which names who
+    /// tipped; true while the line may still come.
+    fn tip_waits(&mut self, line: &mut Line, tips: &TipLines) -> bool {
+        if !line.tip_pending {
+            return false;
+        }
+        match tips.find(line.other, line.change, line.at, &mut self.used_tips) {
+            Some(Tipper::Resident(id)) => (line.other, line.group) = (id, false),
+            Some(Tipper::Named(name)) => (line.other, line.named) = (Uuid::nil(), Some(name)),
+            None if line.since.elapsed() < PAIR_WINDOW => return true,
+            None if tips.debug => log::info!(
+                "tips: no tip line for L$ {} paid by an object of {} ({}): written under the owner",
+                line.change,
+                line.other,
+                line.object
+            ),
+            None => {}
+        }
+        line.tip_pending = false;
+        false
     }
 
     pub fn is_waiting(&self) -> bool {
@@ -320,7 +363,15 @@ impl super::World {
                 rest.push(line);
                 continue;
             }
-            let name = if line.other.is_nil() {
+            let mut line = line;
+            // a tip a jar passed on: written under who tipped (tip_lines.rs)
+            if self.money_log.tip_waits(&mut line, &self.tip_lines) {
+                rest.push(line);
+                continue;
+            }
+            let name = if let Some(name) = &line.named {
+                Some(name.clone())
+            } else if line.other.is_nil() {
                 Some(String::new())
             } else if line.group {
                 let name = crate::ui::chat::app_link_group_name(self, line.other);
@@ -420,5 +471,50 @@ mod tests {
         log.login(Uuid::from_u128(1), "Jane", "Doe", "");
         log.balance(100);
         assert!(!log.is_waiting());
+    }
+
+    /// A tip passed on by a club's jar (OBJECT_PAYS from its owner) is
+    /// written under who tipped, once the jar's line is heard.
+    #[test]
+    fn a_passed_on_tip_is_written_under_the_tipper() {
+        let (me, club, fan) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
+        let mut log = MoneyLog::default();
+        log.login(me, "Jane", "Doe", "agni");
+        log.balance(100);
+        let paid = |log: &mut MoneyLog, n: u128, amount: i32| {
+            let kind = aurora_net::trans::OBJECT_PAYS;
+            log.transaction(
+                me,
+                Uuid::from_u128(10 + n),
+                true,
+                kind,
+                (club, false),
+                (me, false),
+                amount,
+                "Club - tip jar",
+            );
+        };
+        paid(&mut log, 0, 200);
+        log.balance(300);
+        paid(&mut log, 1, 50);
+        log.balance(350);
+        let mut tips = TipLines::default();
+        let mut line = log.waiting[1].clone();
+        // no line yet: it waits
+        assert!(log.tip_waits(&mut line, &tips));
+        tips.heard(
+            club,
+            &format!("You received a L$ 200 tip from secondlife:///app/agent/{fan}/about."),
+            SystemTime::now(),
+        );
+        tips.heard(club, "Ada Sample tipped L$50!", SystemTime::now());
+        assert!(!log.tip_waits(&mut line, &tips));
+        assert_eq!((line.other, line.named.as_deref()), (fan, None));
+        let mut line = log.waiting[2].clone();
+        assert!(!log.tip_waits(&mut line, &tips));
+        assert_eq!((line.other, line.named.as_deref()), (Uuid::nil(), Some("Ada Sample")));
+        // the balance at login is no tip
+        let mut line = log.waiting[0].clone();
+        assert!(!log.tip_waits(&mut line, &tips));
     }
 }

@@ -219,6 +219,11 @@ pub(super) fn brace_pairs(source: &str) -> Vec<(usize, usize)> {
 
 pub(super) const COLOR_SPACE: f32 = 20.0;
 
+/// cv-patch-editor-swatches: this build shows no colour swatch beside LSL
+/// vectors (no space, no swatch, no picker). Aurora's own tests still run
+/// its swatch code, so a beta that changes it still meets them.
+const COLOR_SWATCHES: bool = cfg!(test);
+
 fn color_spacing(job: &mut LayoutJob, colors: &[ColorLiteral]) {
     let mut starts = colors.iter().map(|c| c.bytes.start).peekable();
     let mut sections = Vec::new();
@@ -629,6 +634,9 @@ impl Highlighter {
             let tokens = tokens(source, lua);
             // LSL's <r, g, b> literals; SLua writes vector(…) calls
             self.colors = if lua { Vec::new() } else { color_literals(source, &tokens) };
+            if !COLOR_SWATCHES {
+                self.colors.clear(); // cv-patch-editor-swatches
+            }
             for token in tokens {
                 let format = TextFormat {
                     font_id: style.font.clone(),

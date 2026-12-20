@@ -238,9 +238,18 @@ fn offline_group_messages_are_unchanged() {
     invited(&mut w, offline);
     let shown = texts(&w, GROUP);
     assert_eq!(shown.len(), 3, "{shown:?}");
-    assert!(
-        shown[0].ends_with("while you were away") && shown[0] != "while you were away",
-        "saved prefix"
+    // no "(Saved …)" prefix: the line carries the time the grid sent instead (cv-patch-transcripts)
+    assert_eq!(shown[0], "while you were away");
+    let first = w
+        .social
+        .ims
+        .iter()
+        .find(|s| s.other == GROUP)
+        .and_then(|s| s.lines.iter().find(|l| l.kind == ChatKind::Im));
+    assert_eq!(
+        first.map(|l| l.time),
+        Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000)),
+        "the sent time"
     );
 }
 

@@ -2900,7 +2900,8 @@ mod tests {
             );
             let notification = list.last_id();
             list.link_name(notification, "Jane Doe", crate::world::notifications::NameTarget::Avatar(JANE));
-            let time = super::super::chat::hhmm(list.list[0].time);
+            // the stamp's first line: its date, over the time (cv-patch-transcripts)
+            let time = super::card_stamp(list.list[0].shown)[0].clone();
             let mut emoji = crate::ui::emoji::Emoji::load();
             let mut shown = None;
             let mut time_y = None;
@@ -2948,8 +2949,8 @@ mod tests {
             assert_eq!(text, title, "the whole title, aurora={aurora}");
             assert!(!elided, "nothing cut off, aurora={aurora}");
             assert!(rows > 1, "wrapped over {rows} rows, aurora={aurora}");
-            // the time (and the close button beside it) on the title's first line
-            let time_y = time_y.expect("time drawn");
+            // the stamp's first line (and the close button beside it) on the title's first line
+            let time_y = time_y.expect("stamp drawn");
             assert!(
                 (first_top..=first_bottom).contains(&time_y),
                 "time at {time_y}, first row {first_top}..{first_bottom}, aurora={aurora}"

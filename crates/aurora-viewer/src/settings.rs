@@ -3701,6 +3701,18 @@ pub fn account_dir(agent: &uuid::Uuid) -> PathBuf {
     accounts_dir().join(agent.to_string())
 }
 
+/// The default folder of the conversation transcripts (IMs, group chats,
+/// conferences and nearby chat) when none is chosen: `~/.auroraviewer`,
+/// one folder per account inside. Tests and the demo keep `accounts_dir`.
+pub fn default_chat_log_dir() -> PathBuf {
+    if unit_test_root().is_some() || aurora_updater::test_environment().is_some() || std::env::var_os("AURORA_DEMO").is_some() {
+        return accounts_dir();
+    }
+    directories::BaseDirs::new()
+        .map(|d| d.home_dir().join(".auroraviewer"))
+        .unwrap_or_else(accounts_dir)
+}
+
 /// The folder that holds one folder per account id. An account id says
 /// nothing of the grid: what must not cross from one grid to another (the
 /// conversation transcripts) adds the grid under it.

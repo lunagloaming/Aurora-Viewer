@@ -37,6 +37,8 @@
 
 mod aurora;
 mod legacy;
+pub mod tip_editor; // the Tip Tracker window (this build's own)
+pub mod tips; // who really tipped, and Thanked (this build's own)
 
 use crate::theme::Palette;
 use crate::world::World;
@@ -310,12 +312,7 @@ impl Filter {
 pub enum TrackerAction {
     Profile(Uuid),
     GroupProfile(Uuid),
-    Pay {
-        id: Uuid,
-        group: bool,
-    },
-    /// "Track when closed" changed.
-    AlwaysTrack(bool),
+    Pay { id: Uuid, group: bool },
 }
 
 /// Rows taken out, which "Undo" puts back while it shows.
@@ -341,6 +338,10 @@ pub struct MoneyTrackerUi {
     was_open: bool,
     /// Profile pictures of the residents shown.
     pub wanted_pics: HashSet<Uuid>,
+    /// Tippers named by tip jars, and the Thanked ticks (tips.rs).
+    pub tips: tips::Tips,
+    /// The Tip Tracker window, opened from the footer (tip_editor.rs).
+    pub tip_editor: tip_editor::TipEditor,
 }
 
 impl MoneyTrackerUi {
@@ -367,9 +368,9 @@ impl MoneyTrackerUi {
         }
         self.was_open = true;
         if legacy {
-            self.show_legacy(ctx, p, world, open, always, &mut actions);
+            self.show_legacy(ctx, p, world, open);
         } else {
-            self.show_aurora(ctx, p, world, pics, open, always, &mut actions);
+            self.show_aurora(ctx, p, world, pics, open, &mut actions);
         }
         if !*open {
             self.was_open = false;

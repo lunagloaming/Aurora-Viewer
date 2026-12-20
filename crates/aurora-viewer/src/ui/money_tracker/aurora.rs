@@ -17,7 +17,7 @@
 //! the human): the totals received, paid and net, a filter, the newest
 //! transaction first with what it was, and an undo after a deletion.
 
-use super::{Filter, MoneyTrackerUi, Party, Payment, TrackerAction, WINDOW, party_name, trans};
+use super::{Filter, MoneyTrackerUi, Party, Payment, TrackerAction, WINDOW, trans};
 use crate::theme::Palette;
 use crate::ui::widgets::{self, ActionKind, Floater};
 use crate::ui::{fonts, icons, menu};
@@ -30,6 +30,8 @@ use uuid::Uuid;
 const ROW_H: f32 = 46.0;
 const TIME_W: f32 = 38.0;
 const PICTURE: f32 = 26.0;
+/// The Thanked tick's column, at the right of every row (tips.rs).
+const THANKED_W: f32 = 24.0;
 /// How long "Undo" stays after a deletion.
 const UNDO_SECONDS: f64 = 8.0;
 
@@ -66,7 +68,6 @@ impl MoneyTrackerUi {
         world: &World,
         pics: &HashMap<Uuid, egui::TextureHandle>,
         open: &mut bool,
-        always: bool,
         actions: &mut Vec<TrackerAction>,
     ) {
         let now = ctx.input(|i| i.time);
@@ -93,7 +94,7 @@ impl MoneyTrackerUi {
                     .max_rect(rest)
                     .layout(egui::Layout::bottom_up(egui::Align::Min)),
             );
-            self.footer(&mut footer, p, world, always, now, actions);
+            self.footer(&mut footer, p, world, now);
             let top = footer.min_rect().top() - ui.spacing().item_spacing.y;
             let list = Rect::from_min_max(rest.min, Pos2::new(rest.right(), top.max(rest.top())));
             self.list(ui, p, world, pics, list, now, actions);
@@ -230,7 +231,8 @@ impl MoneyTrackerUi {
     ) {
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::click());
         let selected = self.selected.contains(&x.serial);
-        let name = party_name(world, x);
+        let name = self.tips.name(world, x); // the tipper, when known (tips.rs)
+        let party = self.tips.party(x);
         if ui.is_rect_visible(rect) {
             let painter = ui.painter();
             let radius = ui.visuals().window_corner_radius;
@@ -253,7 +255,7 @@ impl MoneyTrackerUi {
                 Pos2::new(rect.left() + 6.0 + TIME_W + 9.0 + PICTURE / 2.0, mid),
                 Vec2::splat(PICTURE),
             );
-            match x.party {
+            match party {
                 Party::Resident(id) => {
                     self.wanted_pics.insert(id);
                     widgets::avatar_picture(ui, p, pic, pics.get(&id), &name, false);
@@ -277,7 +279,7 @@ impl MoneyTrackerUi {
             let color = if x.received { p.success } else { p.danger };
             let font = FontId::new(13.0, fonts::semibold(ui.ctx()));
             let galley = painter.layout_no_wrap(amount, font, color);
-            let amount_left = rect.right() - 8.0 - galley.size().x;
+            let amount_left = rect.right() - THANKED_W - 8.0 - galley.size().x;
             widgets::paint_row_text(painter, galley, amount_left, mid, color);
             let left = pic.right() + 9.0;
             let width = (amount_left - 10.0 - left).max(20.0);
@@ -297,6 +299,23 @@ impl MoneyTrackerUi {
             };
             widgets::paint_elided(ui, &detail, Pos2::new(left, mid + 9.0), width, FontId::proportional(11.5), p.muted);
         }
+        // Thanked, on what we received (tips.rs)
+        if x.received {
+            let tick = Rect::from_min_max(Pos2::new(rect.right() - THANKED_W, rect.top()), rect.max);
+            let mut on = self.tips.thanked(x.serial);
+            // a child that takes no room: the list's rows keep their places
+            let mut cell = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(tick)
+                    .layout(egui::Layout::centered_and_justified(egui::Direction::TopDown)),
+            );
+            let changed = widgets::checkbox(&mut cell, p, &mut on, "")
+                .on_hover_text(aurora_i18n::tr!("money-tracker-thanked"))
+                .changed();
+            if changed {
+                self.tips.set_thanked(x.serial, on);
+            }
+        }
         let resp = resp.on_hover_text(format!("{} · {}", super::hhmmss(x.time), x.detail()));
         if resp.clicked() {
             let m = ui.input(|i| i.modifiers);
@@ -308,7 +327,7 @@ impl MoneyTrackerUi {
             self.anchor = Some(x.serial);
         }
         menu::context_menu(&resp, p, |ui| {
-            match x.party {
+            match party {
                 Party::Resident(id) => {
                     if menu::item(ui, p, "user-filled", aurora_i18n::tr!("money-tracker-profile")) {
                         actions.push(TrackerAction::Profile(id));
@@ -327,11 +346,11 @@ impl MoneyTrackerUi {
                 }
                 Party::System => {}
             }
-            if x.party != Party::System {
+            if party != Party::System {
                 menu::separator(ui, p);
             }
             if menu::item(ui, p, "copy-filled", aurora_i18n::tr!("money-tracker-copy-selection")) {
-                let text = super::csv(&self.selection(), |x| party_name(world, x));
+                let text = super::csv(&self.selection(), |x| self.tips.name(world, x));
                 ui.ctx().copy_text(text);
             }
             if menu::item(ui, p, "trash-filled", aurora_i18n::tr!("money-tracker-remove")) {
@@ -372,7 +391,7 @@ impl MoneyTrackerUi {
 
     /// "Track when closed", Copy and Clear, laid out from the bottom up in a
     /// bottom-up `ui`.
-    fn footer(&mut self, ui: &mut egui::Ui, p: &Palette, world: &World, always: bool, now: f64, actions: &mut Vec<TrackerAction>) {
+    fn footer(&mut self, ui: &mut egui::Ui, p: &Palette, world: &World, now: f64) {
         ui.horizontal(|ui| {
             let selection = self.selection();
             let label = if selection.is_empty() {
@@ -393,8 +412,21 @@ impl MoneyTrackerUi {
             )
             .clicked()
             {
-                let text = super::csv(&rows, |x| party_name(world, x));
+                let text = super::csv(&rows, |x| self.tips.name(world, x));
                 ui.ctx().copy_text(text);
+            }
+            // the tip patterns' window (tip_editor.rs)
+            if widgets::action_button(
+                ui,
+                p,
+                "heart-handshake",
+                aurora_i18n::tr!("tip-tracker-button"),
+                ActionKind::Flat,
+                Vec2::new(0.0, 28.0),
+            )
+            .clicked()
+            {
+                self.tip_editor.open = !self.tip_editor.open;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let any = !self.tracker.payments().is_empty();
@@ -413,13 +445,6 @@ impl MoneyTrackerUi {
                 }
             });
         });
-        let mut track = always;
-        if widgets::checkbox(ui, p, &mut track, aurora_i18n::tr!("money-tracker-always"))
-            .on_hover_text(aurora_i18n::tr!("money-tracker-always-help"))
-            .changed()
-        {
-            actions.push(TrackerAction::AlwaysTrack(track));
-        }
         widgets::divider(ui, p);
     }
 }

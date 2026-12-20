@@ -19,7 +19,7 @@
 //! first and sorted by time, the summary line, "Track when closed" and
 //! "Clear".
 
-use super::{LEGACY_WINDOW, MoneyTrackerUi, Payment, TrackerAction, hhmmss, party_name};
+use super::{LEGACY_WINDOW, MoneyTrackerUi, Payment, hhmmss};
 use crate::theme::Palette;
 use crate::ui::menu;
 use crate::ui::widgets::{self, ActionKind, Floater};
@@ -48,15 +48,7 @@ fn cells(row: Rect) -> [(Column, Rect); 3] {
 }
 
 impl MoneyTrackerUi {
-    pub(super) fn show_legacy(
-        &mut self,
-        ctx: &egui::Context,
-        p: &Palette,
-        world: &World,
-        open: &mut bool,
-        always: bool,
-        actions: &mut Vec<TrackerAction>,
-    ) {
+    pub(super) fn show_legacy(&mut self, ctx: &egui::Context, p: &Palette, world: &World, open: &mut bool) {
         self.undo = None;
         let screen = ctx.content_rect();
         let mut floater = Floater::new(
@@ -69,7 +61,7 @@ impl MoneyTrackerUi {
         floater.steady_size().show(ctx, p, open, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             let mut rows: Vec<Payment> = self.tracker.payments().to_vec();
-            let names: Vec<String> = rows.iter().map(|x| party_name(world, x)).collect();
+            let names: Vec<String> = rows.iter().map(|x| self.tips.name(world, x)).collect();
             let mut order: Vec<usize> = (0..rows.len()).collect();
             let (column, descending) = self.legacy_sort;
             order.sort_by(|&a, &b| {
@@ -91,7 +83,7 @@ impl MoneyTrackerUi {
                     .max_rect(rest)
                     .layout(egui::Layout::bottom_up(egui::Align::Min)),
             );
-            self.legacy_footer(&mut footer, p, always, actions);
+            self.legacy_footer(&mut footer, p);
             let top = (footer.min_rect().top() - ui.spacing().item_spacing.y).max(rest.top());
             let area = Rect::from_min_max(rest.min, egui::pos2(rest.right(), top));
             let mut list = ui.new_child(
@@ -117,7 +109,7 @@ impl MoneyTrackerUi {
 
     /// The summary, "Track when closed" and "Clear", from the bottom up in
     /// a bottom-up `ui`.
-    fn legacy_footer(&mut self, ui: &mut egui::Ui, p: &Palette, always: bool, actions: &mut Vec<TrackerAction>) {
+    fn legacy_footer(&mut self, ui: &mut egui::Ui, p: &Palette) {
         let w = ui.available_width();
         if widgets::action_button(
             ui,
@@ -132,13 +124,6 @@ impl MoneyTrackerUi {
             self.tracker.clear();
             self.selected.clear();
             self.anchor = None;
-        }
-        let mut track = always;
-        if widgets::checkbox(ui, p, &mut track, aurora_i18n::tr!("money-tracker-legacy-always"))
-            .on_hover_text(aurora_i18n::tr!("money-tracker-always-help"))
-            .changed()
-        {
-            actions.push(TrackerAction::AlwaysTrack(track));
         }
         let (received, paid) = self.tracker.totals();
         ui.label(
@@ -216,7 +201,7 @@ impl MoneyTrackerUi {
         menu::context_menu(&resp, p, |ui| {
             let any = !self.selected.is_empty();
             if menu::item_if(ui, p, "copy-filled", aurora_i18n::tr!("money-tracker-legacy-copy"), any) {
-                let text = super::csv(&self.selection(), |x| party_name(world, x));
+                let text = super::csv(&self.selection(), |x| self.tips.name(world, x));
                 ui.ctx().copy_text(text);
             }
             if menu::item_if(ui, p, "trash-filled", aurora_i18n::tr!("money-tracker-legacy-delete"), any) {

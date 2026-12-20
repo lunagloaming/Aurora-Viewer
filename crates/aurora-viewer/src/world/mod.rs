@@ -264,6 +264,7 @@ pub mod teleport_failure;
 pub mod teleport_invites;
 pub mod temp_attachments;
 pub mod terrain;
+pub mod tip_lines; // tip jars' lines, for the money tracker's names (tip_lines.rs)
 pub mod tphistory;
 pub mod transcripts;
 pub mod user_info;
@@ -763,6 +764,8 @@ pub struct World {
     pub chat_log: chat_log::ChatLog,
     /// The money log for Global Accountant (money_log.rs).
     pub money_log: money_log::MoneyLog,
+    /// Tip jars' lines heard lately, for the money tracker (tip_lines.rs).
+    pub tip_lines: tip_lines::TipLines,
     /// The Chat Service's direct-IM history (direct_history.rs).
     pub chat_service: direct_history::ChatService,
     /// The last import's result, for the app.
@@ -1382,6 +1385,7 @@ impl World {
             notice_topics: Default::default(),
             chat_log: Default::default(),
             money_log: Default::default(),
+            tip_lines: Default::default(),
             chat_service: Default::default(),
             import_report: None,
             nearby_history: Default::default(),
@@ -3767,7 +3771,13 @@ impl World {
                 // the account is known: its transcripts open
                 self.chat_log.login_named(l.agent_id, Some((&l.first_name, &l.last_name)));
                 // the money log for Global Accountant (money_log.rs), on the transcripts' grid
-                self.money_log.login(l.agent_id, &l.first_name, &l.last_name, self.chat_log.identity().map_or("", |i| i.grid.as_str()));
+                self.money_log.login(
+                    l.agent_id,
+                    &l.first_name,
+                    &l.last_name,
+                    self.chat_log.identity().map_or("", |i| i.grid.as_str()),
+                );
+                self.tip_lines.login(l.agent_id); // tip jars' lines, debug switch (tip_lines.rs)
                 // LLChatServiceHistory::start, in the account's own folder
                 self.chat_service_login();
                 if self.chat_log.cfg.import_at_login
@@ -4293,6 +4303,7 @@ impl World {
                 None
             }
             NetEvent::Chat(c) => {
+                self.tip_lines.chat(&c); // money tracker's tippers (tip_lines.rs)
                 self.on_chat(c);
                 None
             }
@@ -4344,6 +4355,7 @@ impl World {
                 None
             }
             NetEvent::InstantMessage(im) => {
+                self.tip_lines.im(&im); // money tracker's tippers (tip_lines.rs)
                 self.on_im(im);
                 None
             }

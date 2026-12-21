@@ -32,6 +32,8 @@
 //! move as one block, saved with the layout too.
 
 mod anchor;
+// cv-feature-window-docking: windows docked at the screen edges
+pub(crate) mod dock;
 mod gesture;
 mod layers;
 
@@ -248,6 +250,8 @@ pub(crate) fn reset_windows(ctx: &egui::Context) {
         w.live.follow.clear();
         w.live.settle.clear();
         w.live.places.clear();
+        // cv-feature-window-docking
+        dock::reset_all(w);
     });
 }
 
@@ -274,6 +278,8 @@ pub(crate) fn reset_window(ctx: &egui::Context, id: Id) {
         w.live.settle.remove(&key);
         w.live.places.remove(&key);
         w.live.reset_one.insert(key);
+        // cv-feature-window-docking
+        w.docks.remove(key);
     });
     ctx.request_repaint();
 }
@@ -332,6 +338,8 @@ fn work_area_id() -> Id {
 /// The room left by the bars this frame: call it once they are drawn,
 /// before the windows are shown.
 pub(crate) fn set_work_area(ctx: &egui::Context, area: Rect) {
+    // cv-feature-window-docking: the docked windows' columns left out
+    let area = dock::work_area(ctx, area);
     ctx.data_mut(|d| d.insert_temp(work_area_id(), area));
 }
 
@@ -362,6 +370,8 @@ fn move_area_id() -> Id {
 /// with the Legacy Viewer's full-width bars, the room between them. Call
 /// it with `set_work_area`.
 pub(crate) fn set_move_area(ctx: &egui::Context, area: Rect) {
+    // cv-feature-window-docking: the docked windows' columns left out
+    let area = dock::move_area(ctx, area);
     ctx.data_mut(|d| d.insert_temp(move_area_id(), area));
 }
 
@@ -419,6 +429,8 @@ fn edges_id() -> Id {
 /// The edges that stop the windows this frame (the user's settings): call
 /// it with `set_move_area`.
 pub(crate) fn set_window_edges(ctx: &egui::Context, edges: Edges) {
+    // cv-feature-window-docking: the edges with a column stop the windows
+    let edges = dock::edges(ctx, edges);
     ctx.data_mut(|d| d.insert_temp(edges_id(), edges));
 }
 
@@ -726,6 +738,9 @@ struct Windows {
     /// moved while it was hidden.
     #[serde(default)]
     parked_moves: BTreeMap<u64, Pos2>,
+    /// cv-feature-window-docking: the windows docked at the screen edges.
+    #[serde(default)]
+    docks: dock::Docks,
     #[serde(skip)]
     live: Live,
 }
@@ -1011,7 +1026,10 @@ pub(crate) fn frame(ctx: &egui::Context, p: &Palette, snap_enabled: bool) {
         total: ctx.input(|i| i.pointer.total_drag_delta()).unwrap_or_default(),
         alt: ctx.input(|i| i.modifiers.alt),
         time: ctx.input(|i| i.time),
+        pos: ctx.input(|i| i.pointer.interact_pos()),
     };
+    // cv-feature-window-docking
+    dock::frame(ctx, screen);
     let (area, room, edges, pixels_per_point) = (work_area(ctx), move_area(ctx), window_edges(ctx), ctx.pixels_per_point());
     let overlay = windows(ctx, |w| w.drive(area, room, edges, pixels_per_point, pointer, snap_enabled));
     if let Some(overlay) = overlay {
@@ -1036,6 +1054,10 @@ pub(crate) fn resizing(ctx: &egui::Context, p: &Palette, id: Id, rect: Rect, edg
         time,
         released,
     };
+    // cv-feature-window-docking: a docked window resizes its column
+    if let Some(rect) = windows(ctx, |w| w.dock_resize(id.value(), rect, edges)) {
+        return rect;
+    }
     let (rect, overlay) = windows(ctx, |w| w.resize(request, area));
     if let Some(overlay) = overlay {
         snap::overlay::paint(ctx, p, &overlay);

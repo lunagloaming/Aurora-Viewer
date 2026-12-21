@@ -1661,6 +1661,23 @@ impl<'a> Floater<'a> {
         // `steady_size`: once shown, the body in the window's exact rect
         let held =
             self.steady_size && resizable && !self.width_only && egui::AreaState::load(ctx, window_id).is_some_and(|s| s.size.is_some());
+        // cv-feature-window-docking: docked at a screen edge (ui/layout/dock.rs)
+        let docked = super::layout::dock::place(
+            ctx,
+            window_id,
+            super::layout::dock::Info {
+                dockable: self.resizable
+                    && !self.width_only
+                    && !self.height_only
+                    && !self.auto_height
+                    && !self.headless
+                    && self.aspect.is_none(),
+                min_size: self.min_size,
+            },
+        );
+        if let Some(place) = docked {
+            w = place.apply(ctx, window_id, w);
+        }
         let mut glass_slot = None;
         let response = w.show(ctx, |outer| {
             glass_slot = Some((outer.painter().clone(), outer.painter().add(egui::Shape::Noop)));
@@ -2092,6 +2109,8 @@ impl<'a> Floater<'a> {
                 } else {
                     resize::Axes::Both
                 };
+                // cv-feature-window-docking: docked, only its free edges
+                let axes = docked.and_then(|d| d.sides()).map_or(axes, resize::Axes::Sides);
                 resize::handles_of(ctx, p, &response.response, axes);
             }
         }
@@ -2109,6 +2128,10 @@ impl<'a> Floater<'a> {
             // compact view stays the view it has, outside too)
             if self.compact_minimized.is_none() {
                 unminimize_quietly(ctx, self.id);
+            }
+            // cv-feature-window-docking: out of its column first, at its free size
+            if let Some(size) = super::layout::dock::leaving(ctx, window_id) {
+                ctx.data_mut(|d| d.insert_persisted(window_id.with(OUTSIDE_SIZE), size));
             }
             crate::outside::want(ctx, window_id, true);
             if let Some((pointer, origin)) = drag_outside {

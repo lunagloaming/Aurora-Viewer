@@ -134,6 +134,13 @@ impl Edge {
             Axes::Both => true,
             Axes::Height => matches!(self, Self::Top | Self::Bottom),
             Axes::Width => matches!(self, Self::Left | Self::Right),
+            Axes::Sides([left, right, top, bottom]) => match self {
+                Self::Left => left,
+                Self::Right => right,
+                Self::Top => top,
+                Self::Bottom => bottom,
+                _ => false,
+            },
         }
     }
 
@@ -145,6 +152,10 @@ impl Edge {
             (Self::Bottom, Axes::Height) => Rect::from_x_y_ranges(rect.x_range(), rect.bottom() - SIDE_IN..=rect.bottom() + SIDE_OUT),
             (Self::Left, Axes::Width) => Rect::from_x_y_ranges(rect.left() - SIDE_OUT..=rect.left() + SIDE_IN, rect.y_range()),
             (Self::Right, Axes::Width) => Rect::from_x_y_ranges(rect.right() - SIDE_IN..=rect.right() + SIDE_OUT, rect.y_range()),
+            (Self::Top, Axes::Sides(_)) => Rect::from_x_y_ranges(rect.x_range(), rect.top() - SIDE_OUT..=rect.top() + SIDE_IN),
+            (Self::Bottom, Axes::Sides(_)) => Rect::from_x_y_ranges(rect.x_range(), rect.bottom() - SIDE_IN..=rect.bottom() + SIDE_OUT),
+            (Self::Left, Axes::Sides(_)) => Rect::from_x_y_ranges(rect.left() - SIDE_OUT..=rect.left() + SIDE_IN, rect.y_range()),
+            (Self::Right, Axes::Sides(_)) => Rect::from_x_y_ranges(rect.right() - SIDE_IN..=rect.right() + SIDE_OUT, rect.y_range()),
             _ => self.hit_rect(rect),
         }
     }
@@ -349,6 +360,10 @@ pub(super) enum Axes {
     /// The left and right edges alone, without the corner's mark (a window
     /// whose height follows its content).
     Width,
+    /// cv-feature-window-docking: these sides alone (left, right, top,
+    /// bottom), each along its whole length, without the corner's mark (a
+    /// window docked at a screen edge, `layout::dock`).
+    Sides([bool; 4]),
 }
 
 /// [`handles`], resizing along `axes`.

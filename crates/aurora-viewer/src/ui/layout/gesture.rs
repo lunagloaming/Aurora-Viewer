@@ -36,6 +36,8 @@ pub(super) struct Pointer {
     /// Alt held: the window leaves its group and can snap to a new target.
     pub alt: bool,
     pub time: f64,
+    /// Where the pointer is (cv-feature-window-docking: the edge it docks to).
+    pub pos: Option<Pos2>,
 }
 
 /// A window dragged by its title.
@@ -189,9 +191,24 @@ impl Windows {
             moved.start.truncate(1);
             moved.parked.clear();
         }
+        // cv-feature-window-docking: a docked window stays until pulled out
+        if self.docks.side_of(window).is_some() && (!self.dock_pull(&mut moved, shown.rect, pointer) || released) {
+            self.live.moved = (!released).then_some(moved);
+            return None;
+        }
+        let dock = (!pointer.alt && moved.start.len() == 1 && moved.parked.is_empty() && self.may_dock(window))
+            .then(|| pointer.pos.and_then(|pos| self.dock_target(window, moved.start[0].1.size(), pos)))
+            .flatten();
+        self.docks.live.target = dock;
         let in_group = |id: u64| moved.start.iter().any(|(member, _)| *member == id);
 
         if released {
+            if let Some(target) = dock {
+                self.docks.insert(target.side, target.index, window, shown.rect);
+                self.docks.live.target = None;
+                self.rearrange_docks();
+                return None;
+            }
             self.live.reanchor.extend(moved.start.iter().map(|(id, _)| *id));
             // egui leaves the windows where the last frame had them, and the
             // snap shown then is the one applied
@@ -243,7 +260,12 @@ impl Windows {
             self.live.places.insert(*id, rect.min + travel);
         }
         let movers: Vec<Rect> = moved.start.iter().map(|(_, rect)| rect.translate(travel)).collect();
-        moved.others = open.iter().filter(|s| !in_group(s.id.value())).copied().collect();
+        // (cv-feature-window-docking: a docked window is no snap target)
+        moved.others = open
+            .iter()
+            .filter(|s| !in_group(s.id.value()) && self.docks.side_of(s.id.value()).is_none())
+            .copied()
+            .collect();
         let others: Vec<Rect> = moved.others.iter().map(|s| s.rect).collect();
         let scene = snap::Scene {
             movers: &movers,
@@ -276,12 +298,48 @@ impl Windows {
         };
         let began = moved.began;
         self.live.moved = Some(moved);
+        // cv-feature-window-docking: where the drop would dock it
+        if let Some(target) = dock {
+            return Some(overlay::Overlay {
+                guide: snap::Guide {
+                    lines: Vec::new(),
+                    landing: vec![target.rect],
+                },
+                window: movers[0],
+                hint: None,
+                began,
+            });
+        }
         (hint.is_some() || !guide.lines.is_empty()).then_some(overlay::Overlay {
             guide,
             window: movers[0],
             hint,
             began,
         })
+    }
+
+    /// cv-feature-window-docking: docked window `moved` dragged by its
+    /// title, standing at `docked`. Short of `dock::PULL` it stays; past it
+    /// it leaves its column at its free size, under the pointer
+    /// (`dock::pulled`), and the drag carries it on from there: true.
+    fn dock_pull(&mut self, moved: &mut Move, docked: Rect, pointer: Pointer) -> bool {
+        if pointer.total.length() < super::dock::PULL {
+            return false;
+        }
+        let Some(&(window, _)) = moved.start.first() else { return false };
+        let Some(entry) = self.docks.remove(window) else { return false };
+        let at = pointer.pos.unwrap_or(docked.center_top() + pointer.total);
+        let rect = super::dock::pulled(docked, entry.free.size(), at, pointer.total);
+        // the drag as if it had begun with the window at its free size
+        let start = rect.translate(-pointer.total);
+        moved.start[0].1 = start;
+        self.docks.live.undocked = Some(super::dock::Undocked {
+            id: window,
+            drag_start: start.min,
+            size: start.size(),
+        });
+        self.rearrange_docks();
+        true
     }
 
     /// One frame of a resize; see `layout::resizing`.
@@ -303,6 +361,8 @@ impl Windows {
             .open(frame)
             .into_iter()
             .filter(|s| s.id.value() != request.window)
+            // (cv-feature-window-docking: a docked window is no snap target)
+            .filter(|s| self.docks.side_of(s.id.value()).is_none())
             .collect();
         let rects: Vec<Rect> = others.iter().map(|s| s.rect).collect();
         let movers = [request.rect];

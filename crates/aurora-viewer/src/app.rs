@@ -21102,6 +21102,7 @@ impl App {
     }
 
     fn draw_ui(&mut self, ui: &mut egui::Ui, projector: &ui::hud::Projector, renderer: &Renderer) -> UiActions {
+        ui::bars::margin::apply(self.settings.bar_margin); // [cv-patch-bar-margin]
         ui.ctx()
             .data_mut(|data| data.insert_temp(egui::Id::unique("vr-active"), renderer.vr_engaged()));
         // the Avatar Welcome Pack's page, worked out once for the toolbar and the window
@@ -21997,7 +21998,7 @@ impl App {
                     },
                     screen: screen_rect,
                     top_rows: ui::bars::islands::favorites_row_bottom(&ctx)
-                        .unwrap_or(screen_rect.top() + ui::bars::islands::MARGIN + ui::bars::islands::HEIGHT),
+                        .unwrap_or(screen_rect.top() + ui::bars::islands::margin() + ui::bars::islands::HEIGHT),
                     bottom_top: self.interface.last_room.map_or(screen_rect.bottom() - 56.0, |(_, bottom)| bottom),
                     menu_open: egui::Popup::is_any_open(&ctx),
                 });
@@ -22296,7 +22297,7 @@ impl App {
                 tb = crate::frame_profile::step("bars_misc", tb);
                 let (mut chat, bar2, bottom_top, mut chat_width_set) = if !chrome.bottom {
                     // hidden: the chat lines go down to the screen's bottom
-                    (None, BarAction::None, screen_rect.bottom() - ui::bars::islands::MARGIN, false)
+                    (None, BarAction::None, screen_rect.bottom() - ui::bars::islands::margin(), false)
                 } else {
                     ui::bar_scale::show(ui, egui::Id::unique("bars_scaled_bottom"), |ui| {
                         let (chat, bar, bottom_top, width_set) = ui::bars::bottom_bar(
@@ -22334,7 +22335,7 @@ impl App {
                 let mut area = ui::layout::bars_room(ui.available_rect_before_wrap(), bottom_top, classic_bars);
                 // the favourites' row under the islands keeps the windows under it
                 if let Some(row) = ui::bars::islands::favorites_row_bottom(ui.ctx()) {
-                    area.min.y = area.min.y.max(row + ui::bars::islands::MARGIN);
+                    area.min.y = area.min.y.max(row + ui::bars::islands::margin());
                 }
                 // the left and right toolbars, and the windows beside them
                 let sides = self.interface.sides(
@@ -22468,7 +22469,7 @@ impl App {
                     }
                     chat_width_set |= resized;
                     if let Some(bottom) = ui::bars::islands::favorites_row_bottom(ui.ctx()) {
-                        area.min.y = area.top().max(bottom + ui::bars::islands::MARGIN);
+                        area.min.y = area.top().max(bottom + ui::bars::islands::margin());
                     }
                 }
                 tb = crate::frame_profile::step("bars_chat", tb);

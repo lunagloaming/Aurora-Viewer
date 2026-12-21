@@ -507,7 +507,7 @@ fn place(ctx: &egui::Context, work: Rect, full: bool, open: bool) {
     let last = ctx.data_mut(|d| d.get_persisted::<Rect>(monitor_rect_id()));
     let size = last.map_or(super::monitor::DEFAULT_SIZE, |r| r.size()).min(work.size());
     let top_left = match island(ctx) {
-        Some(island) => pos2(island.right() - size.x, island.bottom() + super::bars::islands::MARGIN),
+        Some(island) => pos2(island.right() - size.x, island.bottom() + super::bars::islands::margin()),
         None => last.map_or_else(|| work.center() - size / 2.0, |r| r.min),
     };
     super::widgets::place_floater(ctx, "perf", top_left, size);

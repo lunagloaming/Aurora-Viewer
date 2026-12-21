@@ -118,7 +118,7 @@ pub fn reserve(ui: &egui::Ui, settings: &ToolbarSettings, mut span: Rect, minimu
         .collect();
     let room = (span.width()
         - if settings.address_visible.unwrap_or(true) {
-            minimum_place + islands::MARGIN
+            minimum_place + islands::margin()
         } else {
             0.0
         })
@@ -151,7 +151,7 @@ pub fn reserve(ui: &egui::Ui, settings: &ToolbarSettings, mut span: Rect, minimu
     let rect = Rect::from_min_size(span.min, Vec2::new(width, span.height()));
     ui.ctx().data_mut(|data| data.insert_temp(rect_id(), rect));
     if width > 0.0 {
-        span.min.x += width + islands::MARGIN;
+        span.min.x += width + islands::margin();
     }
     span
 }
@@ -241,7 +241,7 @@ pub fn show(
                     };
                     let rects = toolbar_row(ui, p, icons, buttons, look, toolbar, panels, mic, &row, &mut action);
                     if dragging {
-                        let left = rects.last().map_or(zone.left(), |rect| rect.right() + islands::MARGIN);
+                        let left = rects.last().map_or(zone.left(), |rect| rect.right() + islands::margin());
                         crate::ui::widgets::paint_elided(
                             ui,
                             aurora_i18n::tr!("toolbar-drop-here"),
@@ -424,8 +424,8 @@ fn composed(
     } else {
         let screen = crate::ui::bar_scale::screen(ui.ctx());
         let rect = Rect::from_min_size(
-            screen.min + Vec2::splat(islands::MARGIN),
-            Vec2::new(screen.width() - islands::MARGIN * 2.0, height),
+            screen.min + Vec2::splat(islands::margin()),
+            Vec2::new(screen.width() - islands::margin() * 2.0, height),
         );
         let ctx = ui.ctx().clone();
         ctx.data_mut(|data| data.insert_temp(rect_id(), rect));

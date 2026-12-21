@@ -39,7 +39,7 @@ use crate::ui::menu;
 use egui::{Color32, FontId, Id, Pos2, Rect, Sense, Stroke, Vec2};
 
 /// Gap between the islands and to the screen's edges.
-pub const MARGIN: f32 = 8.0;
+pub use super::margin::margin; // [cv-patch-bar-margin] was `const MARGIN: f32 = 8.0`
 /// Height of an island.
 pub const HEIGHT: f32 = 36.0;
 /// Height (and least width) of a slot in an island: a button, a readout.
@@ -59,8 +59,8 @@ const SYSTEM_ICON: f32 = 15.0;
 /// there lines up with the islands (`ui::layout`).
 pub fn work_area(screen: Rect, bottom: f32) -> Rect {
     Rect::from_min_max(
-        Pos2::new(screen.left() + MARGIN, screen.top() + MARGIN + HEIGHT + MARGIN),
-        Pos2::new(screen.right() - MARGIN, bottom),
+        Pos2::new(screen.left() + margin(), screen.top() + margin() + HEIGHT + margin()),
+        Pos2::new(screen.right() - margin(), bottom),
     )
 }
 
@@ -86,7 +86,7 @@ pub(crate) fn set_favorites_row_bottom(ctx: &egui::Context, bottom: Option<f32>)
 
 /// The rectangle of an island between `left` and `right` on the row.
 fn row(screen: Rect, left: f32, right: f32) -> Rect {
-    let top = screen.top() + MARGIN;
+    let top = screen.top() + margin();
     Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, top + HEIGHT))
 }
 
@@ -311,13 +311,13 @@ pub fn top(
 
     // the rectangles first, from the right end: the bell, the system, the
     // account; the menu at the left; the place in what is left between
-    let mut right = screen.right() - MARGIN;
+    let mut right = screen.right() - margin();
     let bell_rect = row(screen, right - PAD * 2.0 - SLOT, right);
-    right = bell_rect.left() - MARGIN;
+    right = bell_rect.left() - margin();
     let sys_rect = row(screen, right - system_width(ui, st), right);
-    right = sys_rect.left() - MARGIN;
+    right = sys_rect.left() - margin();
     let acc_rect = row(screen, right - account_width(ui, st), right);
-    right = acc_rect.left() - MARGIN;
+    right = acc_rect.left() - margin();
     // the conversations' thumbnails in an island of their own, left of the
     // account, where the Legacy Viewer's chiclets stand (#1134); the place
     // keeps two thirds of the row
@@ -331,9 +331,9 @@ pub fn top(
     if thumbs_w > 0.0 {
         let thumbs = row(screen, right - thumbs_w, right);
         crate::ui::chat::thumbnails::reserve_top(&ctx, thumbs, SLOT, true, None);
-        right = thumbs.left() - MARGIN;
+        right = thumbs.left() - margin();
     }
-    let left = screen.left() + MARGIN;
+    let left = screen.left() + margin();
     let main_button = super::top::button("aurora_menu", "wolf");
     let bug_button = super::top::button("report_bug", "bug-filled");
     let minimum_place = if settings.address_visible.unwrap_or(true) {
@@ -346,8 +346,15 @@ pub fn top(
         super::top::width(ui, settings, &bug_button),
     ];
     let count = if st.show_bug_report { 2 } else { 1 };
-    let native_room = right - left - minimum_place - 36.0 - MARGIN * (count + 1) as f32 - PAD * 2.0 * count as f32;
-    let widths = super::sizing::fit(&native[..count], crate::ui::toolbar::Sizing::Auto, true, native_room, MARGIN, SLOT);
+    let native_room = right - left - minimum_place - 36.0 - margin() * (count + 1) as f32 - PAD * 2.0 * count as f32;
+    let widths = super::sizing::fit(
+        &native[..count],
+        crate::ui::toolbar::Sizing::Auto,
+        true,
+        native_room,
+        margin(),
+        SLOT,
+    );
     let menu_rect = row(screen, left, left + PAD * 2.0 + widths[0]);
     // the bug report in an island of its own after the wolf's (the human's
     // request: in one island the two read as one button); hidden, the place
@@ -355,11 +362,11 @@ pub fn top(
     let bug_rect = st.show_bug_report.then(|| {
         row(
             screen,
-            menu_rect.right() + MARGIN,
-            menu_rect.right() + MARGIN + PAD * 2.0 + widths[1],
+            menu_rect.right() + margin(),
+            menu_rect.right() + margin() + PAD * 2.0 + widths[1],
         )
     });
-    let span = row(screen, bug_rect.unwrap_or(menu_rect).right() + MARGIN, right);
+    let span = row(screen, bug_rect.unwrap_or(menu_rect).right() + margin(), right);
     let span = super::top::reserve(ui, settings, span, minimum_place);
     let (place_rect, detail) = super::place::layout(ui, st, span);
 
@@ -619,7 +626,7 @@ pub(super) fn account_part(ui: &mut egui::Ui, p: &Palette, st: &StatusInfo, isla
         let anchor = crate::ui::balance_gains::Anchor {
             right: left.x + width,
             text_top: rect.center().y - font.size / 2.0,
-            top: island.bottom() + MARGIN,
+            top: island.bottom() + margin(),
         };
         crate::ui::balance_gains::paint(ui.ctx(), p, &st.balance_gains, &anchor, font);
     }
@@ -658,7 +665,7 @@ pub(super) fn account_part(ui: &mut egui::Ui, p: &Palette, st: &StatusInfo, isla
     {
         let id = Id::unique("bars_account_demo_menu");
         let mut open = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(true);
-        let at = Pos2::new(rect.left(), island.bottom() + MARGIN);
+        let at = Pos2::new(rect.left(), island.bottom() + margin());
         menu::popup_at(&ctx, id, at, &mut open, p, |ui| super::balance_menu(ui, p, st, action));
         ctx.data_mut(|d| d.insert_temp(id, open));
     }
@@ -983,7 +990,7 @@ pub(super) fn system_parts(
         let id = Id::unique("bars_system_demo_menu");
         let mut open = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(true);
         // under the island at its right end, as the mockup draws it
-        let at = Pos2::new(island.right() - 270.0, island.bottom() + MARGIN);
+        let at = Pos2::new(island.right() - 270.0, island.bottom() + margin());
         menu::popup_at(&ctx, id, at, &mut open, p, |ui| system_menu(ui, p, panels, st, island, action));
         ctx.data_mut(|d| d.insert_temp(id, open));
     }
@@ -1256,7 +1263,7 @@ pub(super) fn system_tip(
     let wanted = ctx
         .memory(|memory| memory.area_rect(id))
         .map_or(TIP_ROW * 14.0 + TIP_CURVE, |rect| rect.height());
-    let (anchor_y, above, _) = crate::ui::widgets::popup_vertical(crate::ui::bar_scale::screen(ctx), island, wanted, MARGIN);
+    let (anchor_y, above, _) = crate::ui::widgets::popup_vertical(crate::ui::bar_scale::screen(ctx), island, wanted, margin());
     crate::ui::bar_scale::mark_local(ctx, egui::LayerId::new(egui::Order::Foreground, id));
     egui::Area::new(id)
         .order(egui::Order::Foreground)
@@ -1622,15 +1629,15 @@ pub(crate) mod tests {
                     let (ctx, rect, _) = frames(width, stretch, bug, Pos2::new(700.0, 400.0));
                     let (menu, place, account, system, bell) = (rect("menu"), rect("place"), rect("account"), rect("system"), rect("bell"));
                     let case = format!("{width} bug {bug} stretch {stretch}");
-                    assert_eq!((menu.left(), menu.top(), menu.height()), (MARGIN, MARGIN, HEIGHT), "{case}");
+                    assert_eq!((menu.left(), menu.top(), menu.height()), (margin(), margin(), HEIGHT), "{case}");
                     assert_eq!(menu.width(), PAD * 2.0 + SLOT, "{case}");
-                    assert_eq!(bell.right(), width - MARGIN, "{case}");
+                    assert_eq!(bell.right(), width - margin(), "{case}");
                     // the bug's island between the wolf's and the place, or
                     // the place right after the wolf
                     let before_place = if bug {
                         let b = rect("bug");
-                        assert_eq!((b.top(), b.height(), b.width()), (MARGIN, HEIGHT, PAD * 2.0 + SLOT), "{case}");
-                        assert_eq!(b.left() - menu.right(), MARGIN, "{case}");
+                        assert_eq!((b.top(), b.height(), b.width()), (margin(), HEIGHT, PAD * 2.0 + SLOT), "{case}");
+                        assert_eq!(b.left() - menu.right(), margin(), "{case}");
                         b
                     } else {
                         menu
@@ -1638,17 +1645,17 @@ pub(crate) mod tests {
                     let top = ctx
                         .data(|data| data.get_temp::<Rect>(Id::unique("custom_top_toolbar_rect")))
                         .expect("top toolbar reserved");
-                    assert_eq!(top.left() - before_place.right(), MARGIN, "{case}");
+                    assert_eq!(top.left() - before_place.right(), margin(), "{case}");
                     assert_eq!(top.width(), PAD * 2.0 + SLOT, "{case}");
-                    assert_eq!(place.left() - top.right(), MARGIN, "{case}");
+                    assert_eq!(place.left() - top.right(), margin(), "{case}");
                     let pairs = [(account, system), (system, bell)];
                     for (a, b) in pairs {
-                        assert_eq!(b.left() - a.right(), MARGIN, "{case}: {a:?} {b:?}");
+                        assert_eq!(b.left() - a.right(), margin(), "{case}: {a:?} {b:?}");
                     }
                     if stretch {
-                        assert_eq!(account.left() - place.right(), MARGIN, "{case}");
+                        assert_eq!(account.left() - place.right(), margin(), "{case}");
                     } else {
-                        assert!(account.left() - place.right() >= MARGIN, "{case}");
+                        assert!(account.left() - place.right() >= margin(), "{case}");
                     }
                 }
             }
@@ -1894,7 +1901,10 @@ pub(crate) mod tests {
             ctx.memory(|m| m.area_rect(Id::unique(("bars_island", "bell")))).unwrap(),
         );
         assert_eq!(system.width(), full - fps_w + readout_width(NET_W));
-        assert_eq!((system.left() - account.right(), bell.left() - system.right()), (MARGIN, MARGIN));
+        assert_eq!(
+            (system.left() - account.right(), bell.left() - system.right()),
+            (margin(), margin())
+        );
         // everything hidden by a settings file: the clock stays
         st.system_island = crate::settings::SystemIsland {
             clock: false,
@@ -1947,7 +1957,7 @@ pub(crate) mod tests {
         frame_at(&ctx, &st, 0.1, vec![]);
         let account = ctx.memory(|m| m.area_rect(Id::unique(("bars_island", "account")))).unwrap();
         assert_eq!(account.width(), hidden);
-        assert_eq!(system_rect(&ctx).left() - account.right(), MARGIN);
+        assert_eq!(system_rect(&ctx).left() - account.right(), margin());
     }
 
     /// The balance ticking does not resize the island (#2675): one digit
@@ -2046,7 +2056,7 @@ pub(crate) mod tests {
         let rect = tip().expect("the tooltip's area");
         assert_eq!(
             (rect.right(), rect.top(), rect.width()),
-            (system.right(), system.bottom() + MARGIN, TIP_W)
+            (system.right(), system.bottom() + margin(), TIP_W)
         );
         // the network row: the sixth row (SLT, local time, date, latency,
         // frame rate before it) and its curve
@@ -2380,7 +2390,7 @@ pub(crate) mod tests {
             let full = perf_rect(&ctx);
             let case = format!("{width}: {full:?} under {island:?}");
             assert!((full.right() - island.right()).abs() <= 0.5, "{case}");
-            assert!((full.top() - (island.bottom() + MARGIN)).abs() <= 0.5, "{case}");
+            assert!((full.top() - (island.bottom() + margin())).abs() <= 0.5, "{case}");
             assert!(full.bottom() <= work.bottom() + 0.5, "{case}: within the work area {work:?}");
             assert!(full.width() <= work.width() + 0.5, "{case}: within the work area {work:?}");
             assert!(full.width() >= crate::ui::monitor::MIN_SIZE.x.min(work.width()) - 0.5, "{case}");

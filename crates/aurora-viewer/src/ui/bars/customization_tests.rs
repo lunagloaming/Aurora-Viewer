@@ -490,9 +490,9 @@ fn a_crowded_top_toolbar_preserves_the_address_and_status_islands() {
     let top = ctx
         .data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("custom_top_toolbar_rect")))
         .expect("toolbar");
-    assert!(rect("bug").right() + islands::MARGIN <= top.left() + 0.5);
-    assert!(top.right() + islands::MARGIN <= rect("place").left() + 0.5);
-    assert!(rect("place").right() + islands::MARGIN <= rect("account").left() + 0.5);
+    assert!(rect("bug").right() + islands::margin() <= top.left() + 0.5);
+    assert!(top.right() + islands::margin() <= rect("place").left() + 0.5);
+    assert!(rect("place").right() + islands::margin() <= rect("account").left() + 0.5);
     assert!(rect("place").width() + 0.5 >= minimum);
 }
 

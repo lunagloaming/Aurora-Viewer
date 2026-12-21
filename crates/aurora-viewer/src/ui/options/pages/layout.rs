@@ -36,6 +36,14 @@ pub fn page(cx: &mut Cx, tab: usize) {
                         false
                     },
                 );
+                // [cv-patch-bar-margin] the islands' room to the edges and each other
+                cx.slider_whole(
+                    tr!("ui-options-bar-margin"),
+                    tr!("ui-options-bar-margin-help"),
+                    &field!(bar_margin),
+                    0.0..=crate::ui::bars::margin::MAX,
+                    " px",
+                );
                 cx.toggle(tr!("bug-toolbar"), tr!("bug-toolbar-help"), &field!(show_bug_report));
                 // the Legacy Viewer's Stand / Stop flying panel
                 cx.toggle(

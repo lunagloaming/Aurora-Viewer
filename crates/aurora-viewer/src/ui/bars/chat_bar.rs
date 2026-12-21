@@ -543,8 +543,8 @@ mod tests {
         assert_eq!(
             raised,
             Some(Rect::from_min_max(
-                egui::pos2(8.0 - islands::MARGIN, 760.0),
-                egui::pos2(790.0 + islands::MARGIN, 813.0)
+                egui::pos2(8.0 - islands::margin(), 760.0),
+                egui::pos2(790.0 + islands::margin(), 813.0)
             ))
         );
     }

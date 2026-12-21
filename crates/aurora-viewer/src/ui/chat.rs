@@ -5567,7 +5567,7 @@ impl LinesPlace {
         room: (f32, f32),
     ) -> Self {
         use crate::settings::ChatLinesDirection as Direction;
-        use crate::ui::bars::islands::{MARGIN, PAD};
+        use crate::ui::bars::islands::{PAD, margin};
         use crate::ui::toolbar::Bar;
         let surface = block.rect.expand(PAD);
         let docked = !block.floating;
@@ -5576,9 +5576,9 @@ impl LinesPlace {
             // what the bottom bar keeps free, its other rows included
             limit
         } else {
-            surface.top() - MARGIN - Self::GAP
+            surface.top() - margin() - Self::GAP
         };
-        let under = surface.bottom() + MARGIN;
+        let under = surface.bottom() + margin();
         let down = if docked && block.bar == Bar::Top {
             under.max(room.0)
         } else {

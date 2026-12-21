@@ -359,7 +359,7 @@ pub(super) fn side_room(ctx: &egui::Context, room: Rect) -> (Rect, Option<Rect>)
         return (room, None);
     };
     let own = Rect::from_min_max(room.min, egui::pos2(room.right(), room.bottom() + by));
-    let raised = Rect::from_x_y_ranges(columns.expand(islands::MARGIN), room.bottom()..=own.bottom());
+    let raised = Rect::from_x_y_ranges(columns.expand(islands::margin()), room.bottom()..=own.bottom());
     (own, Some(raised))
 }
 
@@ -722,12 +722,12 @@ pub fn show(
                 let to_screen = |coord: f32| crate::ui::bar_scale::to_screen_coord(child.ctx(), coord);
                 let bars = crate::ui::bar_scale::screen(child.ctx());
                 let screen = child.ctx().content_rect();
-                let inset = islands::MARGIN.min(screen.width().max(0.0) * 0.5);
+                let inset = islands::margin().min(screen.width().max(0.0) * 0.5);
                 let width = crate::ui::notification_center::WIDTH.min((screen.width() - inset * 2.0).max(0.0));
                 let right = to_screen(slot.rect.right()).clamp(screen.left() + inset + width, screen.right() - inset);
                 notif.column = Some(Rect::from_min_max(
-                    egui::pos2(right - width, to_screen(bars.top() + islands::MARGIN)),
-                    egui::pos2(right, to_screen(bars.top() + islands::MARGIN + islands::HEIGHT)),
+                    egui::pos2(right - width, to_screen(bars.top() + islands::margin())),
+                    egui::pos2(right, to_screen(bars.top() + islands::margin() + islands::HEIGHT)),
                 ));
                 if response.clicked() {
                     notif.open = !notif.open;

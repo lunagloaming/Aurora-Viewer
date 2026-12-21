@@ -49,7 +49,7 @@
 //! the Legacy Viewer's feature mask; unlike it, leaving the world turns the
 //! interface back on, so that the login screen is never blank.
 
-use super::bars::islands::{HEIGHT, MARGIN};
+use super::bars::islands::{HEIGHT, margin};
 use crate::theme::Palette;
 use egui::{FontId, Id, Pos2, Rect, Sense, Vec2};
 
@@ -217,9 +217,9 @@ impl Interface {
         }
         let near = |test: &dyn Fn(Pos2) -> bool| f.pointer.is_some_and(test);
         let at_top = near(&|p| p.y <= f.screen.top() + EDGE);
-        let on_top = near(&|p| p.y <= f.top_rows + MARGIN);
+        let on_top = near(&|p| p.y <= f.top_rows + margin());
         let at_bottom = near(&|p| p.y >= f.screen.bottom() - EDGE);
-        let on_bottom = near(&|p| p.y >= f.bottom_top - MARGIN);
+        let on_bottom = near(&|p| p.y >= f.bottom_top - margin());
         self.peek_top = at_top || (self.peek_top && (on_top || f.menu_open));
         self.peek_bottom = at_bottom || (self.peek_bottom && (on_bottom || f.menu_open));
         Shown {
@@ -246,7 +246,7 @@ impl Interface {
         }
         let near = |test: &dyn Fn(Pos2) -> bool| f.pointer.is_some_and(test);
         let at = [near(&|p| p.x <= f.screen.left() + EDGE), near(&|p| p.x >= f.screen.right() - EDGE)];
-        let on = [near(&|p| p.x <= edges[0] + MARGIN), near(&|p| p.x >= edges[1] - MARGIN)];
+        let on = [near(&|p| p.x <= edges[0] + margin()), near(&|p| p.x >= edges[1] - margin())];
         for i in 0..2 {
             self.peek_sides[i] = at[i] || (self.peek_sides[i] && (on[i] || f.menu_open));
         }
@@ -317,7 +317,7 @@ pub fn hint(ctx: &egui::Context, p: &Palette, binding: Option<&crate::keybinds::
             let rect = Rect::from_min_size(
                 Pos2::new(
                     (screen.center().x - width / 2.0).round(),
-                    screen.top() + MARGIN + (HEIGHT - HINT_H) / 2.0,
+                    screen.top() + margin() + (HEIGHT - HINT_H) / 2.0,
                 ),
                 Vec2::new(width.ceil(), HINT_H),
             );
@@ -368,8 +368,8 @@ pub fn immersive_buttons(ctx: &egui::Context, p: &Palette, name_tags: bool, huds
     let size = Vec2::splat(HEIGHT);
     let count = if huds.is_some() { 3.0 } else { 2.0 };
     let rect = Rect::from_min_max(
-        Pos2::new(screen.right() - count * (MARGIN + HEIGHT), screen.top() + MARGIN),
-        Pos2::new(screen.right() - MARGIN, screen.top() + MARGIN + HEIGHT),
+        Pos2::new(screen.right() - count * (margin() + HEIGHT), screen.top() + margin()),
+        Pos2::new(screen.right() - margin(), screen.top() + margin() + HEIGHT),
     );
     let hot = ctx.pointer_hover_pos().is_some_and(|at| rect.contains(at));
     let mut action = None;
@@ -379,7 +379,7 @@ pub fn immersive_buttons(ctx: &egui::Context, p: &Palette, name_tags: bool, huds
         .constrain(false)
         .show(ctx, |ui| {
             ui.set_opacity(if hot { 1.0 } else { BUTTONS_REST });
-            ui.spacing_mut().item_spacing = Vec2::new(MARGIN, 0.0);
+            ui.spacing_mut().item_spacing = Vec2::new(margin(), 0.0);
             ui.horizontal(|ui| {
                 let (icon, label, tint) = if name_tags {
                     ("label-filled", aurora_i18n::tr!("ui-bars-immersive-hide-tags"), p.violet_light)
@@ -492,7 +492,7 @@ mod tests {
             chat_active: false,
             pointer,
             screen: Rect::from_min_size(Pos2::ZERO, Vec2::new(1536.0, 864.0)),
-            top_rows: MARGIN + HEIGHT,
+            top_rows: margin() + HEIGHT,
             bottom_top: 806.0,
             menu_open: false,
         }

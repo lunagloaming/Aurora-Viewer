@@ -51,6 +51,7 @@ mod graphics;
 pub mod islands;
 pub(crate) mod location_popup;
 mod location_suggest;
+pub mod margin; // [cv-patch-bar-margin]
 pub(crate) mod place;
 pub mod side;
 pub(crate) mod sizing;

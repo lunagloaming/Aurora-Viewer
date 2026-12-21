@@ -1058,6 +1058,10 @@ pub struct Settings {
     /// zoom (`ui::bar_scale`). Aurora's own: Firestorm scales its toolbars
     /// with the rest. Version 49 gives it the scale a file had.
     pub bar_scale: f32,
+    /// [cv-patch-bar-margin] Room between the Aurora bars' islands, the
+    /// screen's edges and the windows' work area (`ui::bars::margin`), 0 to
+    /// 8 px; Aurora's is 8.
+    pub bar_margin: f32,
     /// Firestorm UsePieMenu. Keep Aurora's existing list menu by default.
     pub use_pie_menu: bool,
     /// Independent arrangements for land, objects, avatars, attachments and HUDs.
@@ -3074,6 +3078,7 @@ impl Default for Settings {
             pbr_enabled: true,
             ui_scale: 1.0,
             bar_scale: 1.0,
+            bar_margin: crate::ui::bars::margin::DEFAULT,
             use_pie_menu: false,
             world_context_menus: Default::default(),
             particle_filters: Default::default(),
@@ -4604,6 +4609,7 @@ impl Settings {
         } else {
             self.ui_scale
         };
+        self.bar_margin = crate::ui::bars::margin::clamp(self.bar_margin);
         self.pointer.size = self.pointer.size.clamp(16, 64);
         self.pointer.touch_size = self.pointer.touch_size.clamp(16, 64);
         self.mouse_sensitivity = self.mouse_sensitivity.clamp(0.1, 5.0);

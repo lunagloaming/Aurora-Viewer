@@ -584,7 +584,7 @@ const PILL_THUMB: f32 = 16.0;
 
 /// Placement shared by the glass-island and Classic top bars.
 pub fn row_bounds(under: Rect, folded: bool) -> Rect {
-    let top = under.bottom() + super::islands::MARGIN;
+    let top = under.bottom() + super::islands::margin();
     if folded {
         Rect::from_min_size(Pos2::new(under.left(), top), Vec2::new(PAD * 2.0 + SLOT + 14.0, ROW_HEIGHT))
     } else {
@@ -610,7 +610,7 @@ pub fn row(ctx: &egui::Context, p: &Palette, icons: &Icons, view: &View, under: 
     let editing = crate::ui::toolbar::ToolbarUi::intercepting(ctx);
     // A moved navigation block keeps its favourites inside the viewport.
     let (anchor, above, _) =
-        crate::ui::widgets::popup_vertical(crate::ui::bar_scale::screen(ctx), under, ROW_HEIGHT, super::islands::MARGIN);
+        crate::ui::widgets::popup_vertical(crate::ui::bar_scale::screen(ctx), under, ROW_HEIGHT, super::islands::margin());
     let top = if above { anchor - ROW_HEIGHT } else { anchor };
     let bounds = row_bounds(under, view.folded);
     let rect = bounds.translate(Vec2::new(0.0, top - bounds.top()));

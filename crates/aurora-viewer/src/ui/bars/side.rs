@@ -20,7 +20,7 @@
 //! (LLToolBarView::draw), without taking room from the windows.
 
 use super::dock::{BUTTON_ICON, MIN_BUTTON, narrow};
-use super::islands::{GAP, MARGIN, PAD};
+use super::islands::{GAP, PAD, margin};
 use super::{BarAction, ButtonLook, DOCK_MIC_W, MicButton, Row, bar_frame, natural_width, sizing, toolbar_row};
 use crate::theme::Palette;
 use crate::ui::Panels;
@@ -89,8 +89,8 @@ fn geometry_fixed(
     let height = extent(&heights);
     let outer = width + PAD * 2.0;
     let x = match bar {
-        Bar::Right => screen.right() - MARGIN - outer,
-        _ => screen.left() + MARGIN,
+        Bar::Right => screen.right() - margin() - outer,
+        _ => screen.left() + margin(),
     };
     let y = aligned.map_or_else(
         || sizing::place(style.align, room.top(), room.bottom(), height),
@@ -108,8 +108,8 @@ fn geometry_fixed(
 pub fn room_beside(room: Rect, bar: Bar, island: Rect) -> Rect {
     let mut room = room;
     match bar {
-        Bar::Left => room.min.x = room.min.x.max(island.right() + MARGIN),
-        Bar::Right => room.max.x = room.max.x.min(island.left() - MARGIN),
+        Bar::Left => room.min.x = room.min.x.max(island.right() + margin()),
+        Bar::Right => room.max.x = room.max.x.min(island.left() - margin()),
         Bar::Bottom | Bar::Top => {}
     }
     room
@@ -553,14 +553,14 @@ mod tests {
         let style = Style::default();
         let (island, button, width) = geometry(s, room(s), Bar::Left, style, |b| vec![b; 3]);
         assert_eq!((button, width), (34.0, 34.0));
-        assert_eq!(island.left(), MARGIN);
+        assert_eq!(island.left(), margin());
         assert_eq!(island.width(), 42.0);
         assert_eq!(island.height(), 3.0 * 34.0 + 2.0 * GAP + 8.0);
         assert!((island.center().y - room(s).center().y).abs() <= 1.0, "{island:?}");
-        assert_eq!(room_beside(room(s), Bar::Left, island).left(), island.right() + MARGIN);
+        assert_eq!(room_beside(room(s), Bar::Left, island).left(), island.right() + margin());
         let (island, ..) = geometry(s, room(s), Bar::Right, style, |b| vec![b; 3]);
-        assert_eq!(island.right(), s.right() - MARGIN);
-        assert_eq!(room_beside(room(s), Bar::Right, island).right(), island.left() - MARGIN);
+        assert_eq!(island.right(), s.right() - margin());
+        assert_eq!(room_beside(room(s), Bar::Right, island).right(), island.left() - margin());
     }
 
     /// Top and bottom alignments hold the island to the room's ends; a

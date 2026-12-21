@@ -27,7 +27,7 @@
 //! Preferences › Aurora › Appearance › "Top and bottom bars" brings
 //! Firestorm's bar back (`bars::bottom_bar`, unchanged).
 
-use super::islands::{GAP, MARGIN, PAD, area, slot_face, slot_ink};
+use super::islands::{GAP, PAD, area, margin, slot_face, slot_ink};
 use super::{BarAction, ButtonLook, DOCK_MIC_W, MicButton, Row, natural_width, paint_icon, sizing, toolbar_row};
 use crate::theme::Palette;
 use crate::ui::Panels;
@@ -86,7 +86,7 @@ impl Geometry {
     /// What the windows keep free above the bottom islands: the islands
     /// and the usual 8 px gap (`islands::work_area`).
     pub fn reserved(&self) -> f32 {
-        MARGIN + self.chat.height().max(self.height) + MARGIN
+        margin() + self.chat.height().max(self.height) + margin()
     }
 }
 
@@ -167,9 +167,9 @@ fn geometry_fixed(
     scopes: &[sizing::BlockSizing],
     chat_space: bool,
 ) -> Geometry {
-    let bottom = screen.bottom() - MARGIN;
-    let left = screen.left() + MARGIN;
-    let right = screen.right() - MARGIN;
+    let bottom = screen.bottom() - margin();
+    let left = screen.left() + margin();
+    let right = screen.right() - margin();
     let labelled = if scopes.is_empty() {
         style.mode != ButtonMode::IconsOnly
     } else {
@@ -409,9 +409,9 @@ pub fn bottom(
         geo.dock.min.x = if chat_space {
             geo.chat.right() + AFTER_CHAT
         } else {
-            screen.left() + MARGIN
+            screen.left() + margin()
         };
-        geo.dock.max.x = screen.right() - MARGIN;
+        geo.dock.max.x = screen.right() - margin();
     }
     super::islands::area_surface(&ctx, p, "dock", geo.dock, !split && !row.editing, |ui| {
         crate::ui::toolbar::edit_mode::region(ui, p, row.bar, geo.dock, buttons.is_empty());
@@ -912,7 +912,7 @@ mod tests {
         assert_eq!(geo.thumbs.width(), 80.0);
         assert!(geo.widths[1] > 12.0);
         assert!(geo.dock.left() >= geo.thumbs.right() + AFTER_CHAT);
-        assert!((geo.dock.right() - (screen.right() - MARGIN)).abs() < 0.5);
+        assert!((geo.dock.right() - (screen.right() - margin())).abs() < 0.5);
     }
 
     /// Aligned blocks and stretch separators place the dock outside the
@@ -973,9 +973,9 @@ mod tests {
             let g = geometry(s, 0.0, 17, true);
             assert_eq!(g.chat.width(), chat_w);
             assert_eq!(g.button, button);
-            assert_eq!(g.chat.left(), MARGIN);
-            assert_eq!(g.chat.bottom(), s.bottom() - MARGIN);
-            assert_eq!(g.dock.bottom(), s.bottom() - MARGIN);
+            assert_eq!(g.chat.left(), margin());
+            assert_eq!(g.chat.bottom(), s.bottom() - margin());
+            assert_eq!(g.dock.bottom(), s.bottom() - margin());
             assert_eq!(g.dock.height(), button + V_PAD * 2.0);
             assert_eq!(g.chat.height(), g.dock.height());
             assert!((g.dock.center().x - s.center().x).abs() <= 1.0, "{w}: dock {:?}", g.dock);
@@ -992,10 +992,10 @@ mod tests {
         let g = geometry(s, 700.0, 17, true);
         assert_eq!(g.chat.width(), 700.0);
         assert_eq!(g.dock.left(), g.chat.right() + AFTER_CHAT);
-        assert!(g.dock.right() <= s.right() - MARGIN);
+        assert!(g.dock.right() <= s.right() - margin());
         assert_eq!(g.button, MIN_BUTTON);
         let g = geometry(s, 2000.0, 30, true);
-        assert!(g.dock.right() <= s.right() - MARGIN + 0.5, "{:?}", g);
+        assert!(g.dock.right() <= s.right() - margin() + 0.5, "{:?}", g);
         assert!(g.chat.width() >= MIN_CHAT);
         // an empty dock keeps a slot to drop a button on
         let g = geometry(s, 0.0, 0, false);
@@ -1583,7 +1583,7 @@ mod tests {
             .read_response(Id::unique("chat_island_open"))
             .expect("the button alone")
             .rect;
-        assert!(button.right() < 2.0 * MARGIN + 2.0 * PAD + 40.0, "in the corner: {button:?}");
+        assert!(button.right() < 2.0 * margin() + 2.0 * PAD + 40.0, "in the corner: {button:?}");
     }
 
     #[test]

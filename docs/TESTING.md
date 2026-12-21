@@ -8467,6 +8467,7 @@ before (`amis`, `groupes`, `repere`, `historique`…) are still accepted.
 | `AURORA_DEMO_WINDOWS=<mode>` | Collapse, move and restore of the inventory title bar |
 | `AURORA_DEMO_WINDOW_EDGES=<l\|r\|b…>` | Screen edges the windows may cross for the run |
 | `AURORA_DEMO_WINDOW_TEAR_OFF=1\|0` | A title bar dragged past the viewer's edge sends its window outside (`1`) or slides it off the screen (`0`), for the run |
+| `AURORA_DEMO_DOCK=<mode>` | People and Conversations docked at the screen edges by real drags (cv-feature-window-docking) |
 | `AURORA_DEMO_MINIMIZED=<mode>` | Minimized Conversations: short bar, unread outline, expanded by its toolbar button |
 | `AURORA_DEMO_SNAP=<mode>` | Window snapping: Alt attachment, free move, detachment, grouped move, resize |
 | `AURORA_DEMO_RESIZE=<mode>[,<window>]` | Resize marks of a window: corner or edge hovered, corner or edge dragged or swept in and out |
@@ -9899,6 +9900,20 @@ Viewer's upload window.
   of its own outside the viewer's. `0` (the setting's default): the window
   slides off the screen and stays inside, as in Firestorm. Unset, the
   setting decides.
+- **`AURORA_DEMO_DOCK=<mode>`** (cv-feature-window-docking): opens People
+  and Conversations at frame 380, then drives real pointer gestures from
+  frame 480, one every 40 frames: `left` or `right` drops People with the
+  pointer at that edge; `guide` holds it at the left edge (the violet
+  outline shows where it would land); `two` docks People left, then
+  Conversations below it; `guide-two` holds Conversations there instead;
+  `undock` docks People, then pulls its title 500 points away (it comes
+  back at its free size); `width` drags the column's inner edge 120 points;
+  `split` drags the boundary between the two docked windows 150 points up;
+  `right-two` docks both at the right edge; `right-narrow` docks People
+  right, then narrows the column by 150 points: clear of the bottom bar's
+  islands, it reaches 8 points above the screen's bottom. Capture after the last step
+  (frame 480 + 40 × steps, e.g. `AURORA_CAPTURE_FRAMES=620` for `two`).
+  The world view shifts to the middle of the room the column leaves.
 - **`AURORA_DEMO_MINIMIZED=1|expand`**: double-clicks the real title bar of
   Conversations at frames 600–605; the window becomes a bar 200 points wide
   at most, outlined in the accent while messages are unread (the demo group

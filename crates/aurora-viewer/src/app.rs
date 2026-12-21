@@ -280,10 +280,12 @@ use folders::bind_chat_log_folder;
 mod admin_status;
 mod avatar_studio;
 mod contents_drop_demo;
+// cv-feature-window-docking: AURORA_DEMO_DOCK
 mod contents_folder_drag_demo;
 mod director;
 mod director_extra;
 mod director_render;
+mod dock_demo;
 mod dof;
 mod double_click;
 mod driver_check;
@@ -15669,6 +15671,7 @@ impl App {
             self.portal_demo_input(&mut raw);
             self.give_demo_input(&mut raw, vp, (w, h));
             self.contents_drop_demo_input(&mut raw, vp, (w, h));
+            self.dock_demo_input(&mut raw);
             self.contents_folder_drag_demo_input(&mut raw);
             self.toolbar_item_demo_input(&mut raw);
             ui::bars::demo::reshown_input(&ctx, self.frame_count, &mut raw);

@@ -1097,6 +1097,9 @@ pub struct Settings {
     /// once (settings version 54), a choice made since stays. The title
     /// bar's button sends a window outside either way.
     pub windows_tear_off: bool,
+    /// cv-feature-window-docking: a window dropped with the pointer at the
+    /// left or right edge docks there (`ui::layout::dock`), on by default.
+    pub windows_dock: bool,
     /// Performance opens with the session (Preferences › General, off):
     /// the user's choice only, not the window's state at exit. Off, the
     /// frame rate of the bars opens it.
@@ -3102,6 +3105,7 @@ impl Default for Settings {
             windows_stop_bottom: false,
             title_buttons: Default::default(),
             windows_tear_off: false,
+            windows_dock: true,
             // First launch (no settings file): the radar (People on its
             // first tab, top left), the mini-map (top right) and
             // Conversations (bottom right) are open, as asked by the human;

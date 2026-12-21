@@ -157,6 +157,12 @@ pub fn page(cx: &mut Cx, tab: usize) {
                     tr!("ui-options-windows-tear-off-help"),
                     &field!(windows_tear_off),
                 );
+                // cv-feature-window-docking
+                cx.toggle(
+                    tr!("ui-options-windows-dock"),
+                    tr!("ui-options-windows-dock-help"),
+                    &field!(windows_dock),
+                );
                 // not a setting: the windows' layout (ui_layout.ron), which
                 // "Reset everything…" also forgets with every setting
                 cx.link_as("layout.reset_windows").row_with(

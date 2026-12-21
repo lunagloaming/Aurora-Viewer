@@ -22786,6 +22786,8 @@ impl App {
                     _ => self.settings.windows_tear_off,
                 };
                 ui::layout::set_window_tear_off(ui.ctx(), tear_off);
+                // cv-feature-window-docking
+                ui::layout::dock::set_enabled(ui.ctx(), self.settings.windows_dock);
                 ui::layout::frame(ui.ctx(), &p, self.settings.snap_windows);
                 // A press the animation timeline acted on is its alone:
                 // egui holds the same event, and the interface editor's

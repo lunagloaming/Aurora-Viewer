@@ -597,3 +597,30 @@ fn a_window_leaving_the_viewer_leaves_its_column_at_its_free_size() {
     assert_eq!(s.side(A), None);
     assert_eq!(leaving(&s.ctx, Id::unique(A)), None);
 }
+
+#[test]
+fn the_huds_lose_each_open_column_and_its_gap() {
+    let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1600.0, 900.0));
+    let left = Rect::from_min_max(Pos2::new(8.0, 52.0), Pos2::new(528.0, 840.0));
+    let right = Rect::from_min_max(Pos2::new(1072.0, 52.0), Pos2::new(1592.0, 840.0));
+    assert_eq!(hud_insets(screen, [None, None]), [0.0, 0.0]);
+    assert_eq!(hud_insets(screen, [Some(left), None]), [536.0, 0.0]);
+    assert_eq!(hud_insets(screen, [None, Some(right)]), [0.0, 536.0]);
+    assert_eq!(hud_insets(screen, [Some(left), Some(right)]), [536.0, 536.0]);
+}
+
+#[test]
+fn a_narrowed_hud_area_keeps_its_height_in_whole_pixels() {
+    let area = [0.0, 19.0, 1600.0, 900.0];
+    // no column: as it is
+    assert_eq!(narrow_hud_area(area, 1600.0, [0.0, 0.0], 1.0), area);
+    assert_eq!(narrow_hud_area(area, 1600.0, [536.0, 0.0], 1.0), [536.0, 19.0, 1600.0, 900.0]);
+    assert_eq!(narrow_hud_area(area, 1600.0, [0.0, 536.0], 1.0), [0.0, 19.0, 1064.0, 900.0]);
+    // points to pixels, rounded (an easing inset is fractional)
+    let hidpi = [0.0, 38.0, 3200.0, 1800.0];
+    assert_eq!(narrow_hud_area(hidpi, 3200.0, [100.3, 0.0], 2.0), [201.0, 38.0, 3200.0, 1800.0]);
+    // nothing left: as it is
+    assert_eq!(narrow_hud_area(area, 1600.0, [900.0, 900.0], 1.0), area);
+    // a bad scale counts as 1
+    assert_eq!(narrow_hud_area(area, 1600.0, [10.0, 0.0], f32::NAN), [10.0, 19.0, 1600.0, 900.0]);
+}

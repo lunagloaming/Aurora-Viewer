@@ -127,6 +127,9 @@ pub(super) struct Live {
     pub undocked: Option<Undocked>,
     /// The lens shift drawn last frame, eased towards the room left.
     pub lens: f32,
+    /// What the HUDs' area lost on the left and the right last frame, in
+    /// points, eased like the lens (`hud_area`).
+    pub hud: [f32; 2],
 }
 
 /// Both columns, kept with the layout (`ui_layout.ron`).
@@ -408,6 +411,33 @@ pub(crate) fn lens(shift: f32) -> glam::Mat4 {
     }
     // x' = x + shift * w: the point at the view's axis lands `shift` right
     glam::Mat4::from_cols(glam::Vec4::X, glam::Vec4::Y, glam::Vec4::Z, glam::Vec4::new(shift, 0.0, 0.0, 1.0))
+}
+
+/// What the columns take from each side of `screen` for the HUDs, in
+/// points: up to the gap beside each open column (left, right), 0 where
+/// none is open.
+pub(super) fn hud_insets(screen: Rect, columns: [Option<Rect>; 2]) -> [f32; 2] {
+    [
+        columns[0].map_or(0.0, |c| (c.right() + GAP - screen.left()).max(0.0)),
+        columns[1].map_or(0.0, |c| (screen.right() - (c.left() - GAP)).max(0.0)),
+    ]
+}
+
+/// The HUDs' `area` (left, top, right, bottom window pixels) of a window
+/// `width` pixels wide, without `insets` points (`hud_insets`) on its
+/// sides, in whole pixels; as it is when too little would be left.
+pub(super) fn narrow_hud_area(area: [f32; 4], width: f32, insets: [f32; 2], pixels_per_point: f32) -> [f32; 4] {
+    let ppp = if pixels_per_point.is_finite() && pixels_per_point > 0.0 {
+        pixels_per_point
+    } else {
+        1.0
+    };
+    let left = area[0].max((insets[0] * ppp).round());
+    let right = area[2].min(width - (insets[1] * ppp).round());
+    if !(left.is_finite() && right.is_finite()) || right - left < 1.0 {
+        return area;
+    }
+    [left, area[1], right, area[3]]
 }
 
 /// How fast the view moves to its new centre: about a tenth of a second.
@@ -779,6 +809,27 @@ pub(crate) fn lens_shift(ctx: &egui::Context) -> f32 {
         ctx.request_repaint();
     }
     eased
+}
+
+/// The HUDs' `area` (window pixels, `width` wide) without the room the
+/// docked columns take, eased as they open and close: the HUDs lay out as
+/// they do in a narrower window, corner ones at the free room's corners,
+/// at the same size (their scale follows the height). As it is with no
+/// docked window shown.
+pub(crate) fn hud_area(ctx: &egui::Context, area: [f32; 4], width: f32) -> [f32; 4] {
+    let screen = ctx.content_rect();
+    let dt = ctx.input(|i| i.stable_dt).min(0.1);
+    let ppp = ctx.pixels_per_point();
+    let (insets, moving) = windows(ctx, |w| {
+        let target = hud_insets(screen, w.docks.live.columns);
+        let eased = [0, 1].map(|i| ease(w.docks.live.hud[i], target[i], dt));
+        w.docks.live.hud = eased;
+        (eased, eased != target)
+    });
+    if moving {
+        ctx.request_repaint();
+    }
+    narrow_hud_area(area, width, insets, ppp)
 }
 
 #[cfg(test)]

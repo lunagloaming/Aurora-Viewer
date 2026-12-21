@@ -9911,7 +9911,10 @@ Viewer's upload window.
   `split` drags the boundary between the two docked windows 150 points up;
   `right-two` docks both at the right edge; `right-narrow` docks People
   right, then narrows the column by 150 points: clear of the bottom bar's
-  islands, it reaches 8 points above the screen's bottom. Capture after the last step
+  islands, it reaches 8 points above the screen's bottom. With
+  `AURORA_DEMO_HUDS=1` the demo HUDs lay out beside the columns, as in a
+  narrower window: the corner ones keep their distance to the free room's
+  edges, 8 points clear of the docked windows. Capture after the last step
   (frame 480 + 40 × steps, e.g. `AURORA_CAPTURE_FRAMES=620` for `two`).
   The world view shifts to the middle of the room the column leaves.
 - **`AURORA_DEMO_MINIMIZED=1|expand`**: double-clicks the real title bar of

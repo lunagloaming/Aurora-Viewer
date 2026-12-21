@@ -96,7 +96,12 @@ impl App {
         {
             return None;
         }
-        Some(legacy_hud_view_area(size, self.egui_ctx.pixels_per_point()))
+        // cv-feature-window-docking: without the docked windows' columns
+        Some(crate::ui::layout::dock::hud_area(
+            &self.egui_ctx,
+            legacy_hud_view_area(size, self.egui_ctx.pixels_per_point()),
+            size[0] as f32,
+        ))
     }
 
     pub(super) fn keep_scaled_huds_accessible(&mut self, view: HudView) {

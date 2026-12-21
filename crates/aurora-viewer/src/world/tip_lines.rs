@@ -346,6 +346,36 @@ mod tests {
         );
     }
 
+    /// "<agent link> tipped L$120.", which a viewer shows as "Display Name
+    /// (user.name) tipped L$120.": the link is the tipper, whatever its
+    /// ending, written bare or with a label.
+    #[test]
+    fn a_line_opening_with_an_agent_link_names_that_resident() {
+        let fan = Uuid::parse_str(FAN).unwrap();
+        for ending in ["about", "inspect", "displayname", "completename", "username"] {
+            assert_eq!(
+                read_tip(&format!("secondlife:///app/agent/{FAN}/{ending} tipped L$120."), &DEFAULTS),
+                Some((Tipper::Resident(fan), Some(120))),
+                "{ending}"
+            );
+        }
+        assert_eq!(
+            read_tip(
+                &format!("[secondlife:///app/agent/{FAN}/about Ada Sample] tipped L$120."),
+                &DEFAULTS
+            ),
+            Some((Tipper::Resident(fan), Some(120)))
+        );
+        // the id may come in capitals
+        assert_eq!(
+            read_tip(
+                &format!("secondlife:///app/agent/{}/about tipped L$120.", FAN.to_uppercase()),
+                &DEFAULTS
+            ),
+            Some((Tipper::Resident(fan), Some(120)))
+        );
+    }
+
     #[test]
     fn other_lines_are_not_tips() {
         assert_eq!(read_tip("Ada Sample tipped L$1,000!", &DEFAULTS).and_then(|t| t.1), Some(1000));

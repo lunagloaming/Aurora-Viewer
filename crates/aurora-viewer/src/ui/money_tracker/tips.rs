@@ -127,6 +127,20 @@ mod tests {
         assert!(tips.pair(p, &lines, at(6)).is_empty());
     }
 
+    /// "<agent link> tipped L$120." from the club's jar names the resident
+    /// on the L$ 120 the club's jar passed on, in place of the club.
+    #[test]
+    fn a_line_opening_with_an_agent_link_names_the_resident_of_the_row() {
+        let mut t = super::super::Tracker::default();
+        t.push(at(0), Party::Resident(CLUB), true, 120, trans::OBJECT_PAYS, "Club - tip jar");
+        let mut lines = TipLines::default();
+        lines.heard(CLUB, &format!("secondlife:///app/agent/{FAN}/about tipped L$120."), at(1));
+        let mut tips = Tips::default();
+        // the resident's name is wanted, to show it
+        assert_eq!(tips.pair(t.payments(), &lines, at(2)), [FAN]);
+        assert_eq!(tips.party(&t.payments()[0]), Party::Resident(FAN));
+    }
+
     #[test]
     fn a_line_that_comes_later_still_names_a_fresh_row_but_not_an_old_one() {
         let t = rows();

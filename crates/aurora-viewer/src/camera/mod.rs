@@ -456,6 +456,9 @@ pub struct Camera {
     pub target: Vec3,
     pub fov_y: f32,
     pub near: f32,
+    /// cv-feature-window-docking: the view's horizontal lens shift, in
+    /// normalised device units (`ui::layout::dock::lens_shift`): 0 centred.
+    pub lens_shift: f32,
     vr_mode: Option<VrView>,
     seat_camera_heading: Option<f32>,
     vr_seat_turn: f32,
@@ -617,6 +620,7 @@ impl Default for Camera {
             target: Vec3::new(128.0, 128.0, 28.0),
             fov_y: DEFAULT_FOV,
             near: 0.1,
+            lens_shift: 0.0,
             vr_mode: None,
             seat_camera_heading: None,
             vr_seat_turn: 0.0,
@@ -3892,7 +3896,9 @@ impl Camera {
     }
 
     pub fn proj(&self, aspect: f32) -> Mat4 {
-        glam::camera::rh::proj::directx::perspective_infinite_reverse(self.fov_y, aspect.max(0.1), self.near)
+        // cv-feature-window-docking: shifted to the room the docked windows leave
+        crate::ui::layout::dock::lens(self.lens_shift)
+            * glam::camera::rh::proj::directx::perspective_infinite_reverse(self.fov_y, aspect.max(0.1), self.near)
     }
 
     /// The projection of a photo of `aspect` taken from a window of

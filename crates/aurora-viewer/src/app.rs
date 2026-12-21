@@ -13263,6 +13263,13 @@ impl App {
         self.studio_frame(&mut gfx.renderer, dt);
         let photo = self.photo_frame(&mut gfx.renderer);
         let window_aspect = w as f32 / h.max(1) as f32;
+        // cv-feature-window-docking: the view centred on the room the docked
+        // windows leave (never a photo's)
+        self.camera.lens_shift = if photo.is_some() {
+            0.0
+        } else {
+            ui::layout::dock::lens_shift(&self.egui_ctx)
+        };
         let aspect = photo.as_ref().map_or(window_aspect, |f| f.aspect);
         let photo_tile = photo.as_ref().map_or(glam::Mat4::IDENTITY, |f| f.tile);
         let photo_scale = photo.as_ref().map_or(1.0, |f| f.scale);

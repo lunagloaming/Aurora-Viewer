@@ -109,7 +109,9 @@ pub fn file_for(agent: Uuid, grid: &str) -> PathBuf {
 }
 
 fn clean(text: &str) -> String {
-    text.chars().map(|c| if matches!(c, '\t' | '\n' | '\r') { ' ' } else { c }).collect()
+    text.chars()
+        .map(|c| if matches!(c, '\t' | '\n' | '\r') { ' ' } else { c })
+        .collect()
 }
 
 /// FSMoneyLog's kind_of (lltransactiontypes.h).
@@ -161,7 +163,16 @@ impl MoneyLog {
                 amount,
                 item,
                 ..
-            } => self.transaction(agent, *id, *success, *kind, (*source, *source_group), (*dest, *dest_group), *amount, item),
+            } => self.transaction(
+                agent,
+                *id,
+                *success,
+                *kind,
+                (*source, *source_group),
+                (*dest, *dest_group),
+                *amount,
+                item,
+            ),
             aurora_net::NetEvent::Balance(balance) => self.balance(*balance),
             _ => {}
         }
@@ -197,7 +208,11 @@ impl MoneyLog {
         let you_paid = source == agent;
         let (other, group) = if you_paid { (dest, dest_group) } else { (source, source_group) };
         // a payment's description is "Payment" unless the payer typed one
-        let object = if kind == aurora_net::trans::GIFT && item == "Payment" { String::new() } else { item.to_owned() };
+        let object = if kind == aurora_net::trans::GIFT && item == "Payment" {
+            String::new()
+        } else {
+            item.to_owned()
+        };
         self.pending = Some(Transaction {
             other,
             group,
@@ -427,11 +442,23 @@ mod tests {
         let mut log = MoneyLog::default();
         log.login(me, "Jane", "Doe", "agni");
         log.balance(100);
-        log.transaction(me, Uuid::from_u128(9), true, aurora_net::trans::PAY_OBJECT, (me, false), (them, false), 10, "Vendor");
+        log.transaction(
+            me,
+            Uuid::from_u128(9),
+            true,
+            aurora_net::trans::PAY_OBJECT,
+            (me, false),
+            (them, false),
+            10,
+            "Vendor",
+        );
         log.balance(90);
         log.balance(80);
         let lines: Vec<_> = log.waiting.iter().map(|l| (l.kind.as_str(), l.change)).collect();
-        assert_eq!(lines, vec![("balance at login", 0), ("paid an object", -10), ("balance changed", -10)]);
+        assert_eq!(
+            lines,
+            vec![("balance at login", 0), ("paid an object", -10), ("balance changed", -10)]
+        );
         assert_eq!(log.waiting[1].object, "Vendor");
     }
 

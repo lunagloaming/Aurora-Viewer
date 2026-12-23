@@ -426,7 +426,7 @@ impl MoneyTrackerUi {
             )
             .clicked()
             {
-                self.tip_editor.open = !self.tip_editor.open;
+                widgets::flip_floater(ui.ctx(), super::tip_editor::WINDOW, &mut self.tip_editor.open);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let any = !self.tracker.payments().is_empty();
